@@ -4,7 +4,7 @@ Unofficial firmware mod and web tools for the Valeton GP-50.
 
 Build the modified firmware in your browser using your copy of Valeton’s V1.1.0 file.
 
-**[Install](https://sfranjou.com/gp50/installer/)** · [Editor](https://sfranjou.com/gp50/editor/) · [Trainer](https://sfranjou.com/gp50/trainer/) · [Captures](https://sfranjou.com/gp50/captures/) · [Uploader](https://sfranjou.com/gp50/uploader/) · [Release notes](RELEASE_NOTES.md)
+**[Install](https://sfranjou.com/gp50/installer/)** · [Editor](https://sfranjou.com/gp50/editor/) · [Trainer](https://sfranjou.com/gp50/trainer/) · [Captures](https://sfranjou.com/gp50/captures/) · [Uploader](https://sfranjou.com/gp50/uploader/)
 
 <!-- PHOTO: assigned knobs on the home screen, or the gain-reduction meter -->
 
@@ -19,7 +19,7 @@ Build the modified firmware in your browser using your copy of Valeton’s V1.1.
 - New effects — Auto Swell and Cloud Verb
 - An SDK to write your own features and effects
 
-[Read the full release notes](RELEASE_NOTES.md)
+[Firmware release notes](RELEASE_NOTES.md) · [Website release notes](site/WEBSITE_RELEASE_NOTES.md)
 
 ## Install
 
@@ -74,12 +74,18 @@ To rebuild the **Peppercorn v0.2.0** firmware (About: **A1.1.0j**), run `firmwar
 
 ## Preparing a release
 
-Make changes to the shared editor and installer here under `site/`.
-For a release, update the root release notes, copy them into `site/`, and
-put the corresponding patch and entry first in `site/installer/releases.json`.
-Verify that the installer reconstructs the reviewed image from the official
-stock file before tagging the release. Use the Peppercorn SemVer for the tag
-and list the pedal’s on-screen version separately.
+The firmware and website use independent SemVer versions.
+
+- **Firmware** uses tags such as `v0.2.0`. Update `RELEASE_NOTES.md` and its
+  copy under `site/`, and put the new patch entry first in
+  `site/installer/releases.json`. List the version shown on the pedal alongside
+  the firmware version. Verify that the installer reconstructs the reviewed
+  image from the official stock file before tagging.
+- **Website** uses tags such as `web-v0.1.0`. Make web tool changes under
+  `site/`, add a new `## Website vX.Y.Z` entry at the top of
+  `site/WEBSITE_RELEASE_NOTES.md`, and update the website version link in
+  `site/index.html`. Bump the website version for changes to the web tools.
+  The installer release list tracks the available firmware versions.
 
 The website update is manual. From a clean checkout of the website, use its
 `scripts/sync-peppercorn.sh` to preview and import the published tag.
