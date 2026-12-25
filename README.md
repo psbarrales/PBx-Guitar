@@ -1,3 +1,13 @@
+# PBx Guitar · GP-50
+
+**[PBx source, tests, build requirements and recovery](pbx/README.md)**
+
+This source-only fork contains PBx Guitar Z1.1.0B for the Valeton GP-50. It adds three scenes per preset, Home and editor integration, a scene-aware SAVE flow and clock-source selection. The original firmware and PBx logo are external inputs. No PBx firmware binary is distributed here.
+
+The following is Sebastian Franjou's upstream Peppercorn README. Its hosted installer and releases are for Peppercorn. For PBx use the source instructions above.
+
+---
+
 # Peppercorn
 
 Unofficial firmware mod and web tools for the Valeton GP-50.

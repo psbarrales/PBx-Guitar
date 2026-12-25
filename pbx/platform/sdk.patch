@@ -1,0 +1,542 @@
+--- a/sdk/scripts/nds_ui/b_link.py
++++ b/sdk/scripts/nds_ui/b_link.py
+@@ -50,7 +50,9 @@
+         seen.add(key)
+         size = sizes[obj][sec]  # raw size; shared-map strings may have merged
+         if not size: continue
+-        allowed = [p['id'] for p in pools if sec.startswith('.text') or p['id']=='tail']
++        if sec.startswith('.rodata.') and sec.endswith('.str1.4'):
++            size += 4  # private PBx: allow one word for NDS string alignment
++        allowed = ['tail']  # PBx: stock replay bodies are not free space
+         items.append(dict(id=key, size=size, align=max(2 if sec.startswith('.text') else 1, aligns[obj][sec]), pools=allowed))
+         sources[key] = (obj,sec)
+     ledger = plan(items,pools,previous,repack=repack)
+--- a/sdk/scripts/nds_ui/component_ram.py
++++ b/sdk/scripts/nds_ui/component_ram.py
+@@ -15,7 +15,7 @@
+ PRESET_SERVICES_ID = '$preset_services'
+ PRESET_SERVICES_BYTES = 768
+ FEATURES_ID = '$features'      # ABI 3 platform RAM (gp50_features_ram)
+-FEATURES_BYTES = 932   # sizeof(gp50_features_ram): 13 words + 448 + 432 (platform/gp50_features.h)
++FEATURES_BYTES = 1092  # +160 PBx native panel   # sizeof(gp50_features_ram): 13 words + 448 + 432 (platform/gp50_features.h)
+
+
+ def ledger_path(cfg, root):
+--- a/sdk/scripts/nds_ui/features/external_components_c.py
++++ b/sdk/scripts/nds_ui/features/external_components_c.py
+@@ -16,7 +16,7 @@
+ C_SOURCES=('sdk/nds/components/components_registry.c',
+            'sdk/nds/components/components_host.c',
+            'sdk/nds/components/services.c')
+-C_ENTRIES=('gp50_components_init','gp50_components_tick','gp50_components_has',
++C_ENTRIES=('gp50_pbx_flush','gp50_pbx_family_cc','gp50_pbx_settings_back','gp50_pbx_global_register','gp50_pbx_global_cc','gp50_components_init','gp50_components_tick','gp50_components_has',
+            'gp50_components_read','gp50_components_write',
+            'gp50_component_host_get','gp50_component_host_set',
+            'gp50_components_editor_status','gp50_about_append','gp50_ui_home_tick')
+@@ -27,7 +27,7 @@
+     """The Global settings tile wrappers exist only in builds with a feature menu (GP50_FEATURES_MENU)."""
+     return C_ENTRIES+(MENU_ENTRIES if 'GP50_FEATURES_MENU=1' in (cfg or {}).get('c_defines',()) else ())
+ FEATURE_SOURCES=('sdk/nds/components/platform/gp50_features.c',
+-                 'sdk/nds/components/platform/gp50_services.c')
++                 'sdk/nds/components/platform/gp50_services.c','sdk/nds/components/platform/chain.c','sdk/nds/components/platform/lcd.c','sdk/nds/components/platform/control.c')
+
+
+ class _HardFloatSources:
+@@ -88,7 +88,10 @@
+     Feature menu: the Global settings 12th tile (window-9 handler table, item loop bound and 12th label)."""
+     from ..stock_api import API
+     cs=components(c.cfg)
+-    out=[]
++    out=[(API.hook_pbx_lcd, f'jal {c.labels["gp50_pbx_flush"]:#x}',
++             'PBx: decorate the current LCD clip and forward exactly once'),
++             (API.hook_pbx_global_register, f'jal {c.labels["gp50_pbx_global_register"]:#x}',
++             'PBx: preserve 64 global keys, gate CC48..57, append filtered CC104')]
+     if any(m['abi']==3 and 'about' in m['callbacks'] for m in cs):
+         out.append((API.hook_about_text_append, f'jal {c.labels["gp50_about_append"]:#x}', 'About page text: stock append, then SDK about lines'))
+     if any(m['abi']==3 and m.get('menu') for m in cs):
+--- a/sdk/sdk/nds/components/gp50.h
++++ b/sdk/sdk/nds/components/gp50.h
+@@ -35,7 +35,21 @@
+ #define GP50_HOST_SELECTOR_DRUM 0x75u   /* drum play / drum window, 11/12 75 */
+ #define GP50_HOST_BYTES_MAX 40u         /* host.set_bytes and host.max_reply_bytes */
+ #define GP50_STATUS_TEXT_MAX 31u        /* status line characters (the buffer has room for the NUL) */
+-#define GP50_PRESET_BYTES_MAX 32u       /* preset_bytes per feature */
++#define PBX_PLATFORM_V2 1
++#include "platform/panel.h"
++uint32_t gp50_pbx_layout_get(void);
++void gp50_pbx_layout_set(uint32_t);
++enum {
++    PBX_DISP_GET, PBX_DISP_NEXT, PBX_DISP_PREV, PBX_DISP_ACCEPT, PBX_DISP_CANCEL,
++    PBX_DISP_PREVIEW, PBX_DISP_GLOW
++};
++uint32_t gp50_pbx_display(uint32_t command);
++void gp50_pbx_notice(uint32_t slot);
++void gp50_pbx_home_refresh(void);
++
++uint32_t gp50_pbx_patch_volume_get(void);
++uint32_t gp50_pbx_patch_volume_set(uint32_t v);
++#define GP50_PRESET_BYTES_MAX 176u       /* preset_bytes per feature */
+ #define GP50_MENU_ITEMS_MAX 3u          /* items on a feature's Global settings tile, one per knob (knob 1 = item 1) */
+ #define GP50_MENU_TEXT_MAX 13u          /* characters in a menu item label or item value */
+ #define GP50_MENU_TITLE_MAX 9u          /* characters in the tile title (the stock tiles fit about 9 per line) */
+--- a/sdk/sdk/nds/components/platform/gp50_features.c
++++ b/sdk/sdk/nds/components/platform/gp50_features.c
+@@ -4,7 +4,7 @@
+ #pragma GCC optimize("no-function-cse")   /* stock calls stay direct jal: the callback stack audit refuses indirect calls */
+ #include "gp50_features.h"
+ #include "../../own/stock_io.h"
+-_Static_assert(sizeof(gp50_features_ram) == 932, "keep FEATURES_BYTES in scripts/nds_ui/component_ram.py in step");
++_Static_assert(sizeof(gp50_features_ram) == 1092, "keep FEATURES_BYTES in scripts/nds_ui/component_ram.py in step");
+
+ extern const gp50_feature_entry gp50_feature_table[];
+ extern const uint32_t gp50_feature_count;
+@@ -18,6 +18,11 @@
+ #define WINDOW_CURRENT 0x17742      /* () -> current window id */
+ #define WINDOW_HOME 3u
+ #define WINDOW_EDITOR 4u
++#include "control.h"
++static uint32_t pfw_home(uint32_t,uint32_t,int32_t);
++static uint32_t pfw_settings(uint8_t *,uint32_t,int32_t);
++static void pfw_screen(void);
++uint32_t gp50_pbx_settings_back(uint8_t *,uint8_t *);
+
+ static uint32_t fx_index_of(const gp50_feature_entry *f) { return (uint32_t)(f - gp50_feature_table); }
+
+@@ -122,6 +127,7 @@
+     if (on_screen == GP50_SCREEN_HOME) RAM->home_ctx = ctx; else if (on_screen == GP50_SCREEN_EDITOR) RAM->editor_ctx = ctx;
+     uint32_t type = word & 0xff, sub = word >> 8 & 0xff, key = word >> 16 & 0xff;
+     int32_t move = event ? *(volatile int32_t *)(uintptr_t)(event + 4) : 0;
++    if (on_screen == GP50_SCREEN_HOME && pfw_home(ctx,word,move)) return 1;
+     if (type == 3) {
+         if (!move) return 0;
+         return sub ? fx_deliver_on(GP50_EVENT_KNOB, sub - 1, on_screen, move) : fx_deliver_on(GP50_EVENT_ENCODER, 0, on_screen, move);
+@@ -273,7 +279,7 @@
+
+ const uint32_t gp50_settings_table[18] = {
+     0x3u, (uint32_t)gp50_settings_encoder, 0x103u, (uint32_t)gp50_settings_knob, 0x203u, (uint32_t)gp50_settings_knob,
+-    0x303u, (uint32_t)gp50_settings_knob, 0x30202u, (uint32_t)gp50_settings_press, 0x30302u, SET_BACK,
++    0x303u, (uint32_t)gp50_settings_knob, 0x30202u, (uint32_t)gp50_settings_press, 0x30302u, (uint32_t)gp50_pbx_settings_back,
+     0x6u, SET_CHANGED, 0x30002u, SET_BACK, 0x30102u, SET_BACK };
+
+ static const gp50_feature_entry *fx_menu_owner(void) {
+@@ -284,7 +290,7 @@
+ static uint32_t fx_tile_selected(const uint8_t *ctx) {
+     return (int8_t)ctx[SET_PAGE] == SET_TILE_PAGE && (int8_t)ctx[SET_SLOT] == SET_TILE_SLOT;
+ }
+-static void fx_settings_forget(void) { RAM->settings_ctx = 0; RAM->settings_label = 0; }
++static void fx_settings_forget(void) { gp50_pbx_display(PBX_DISP_CANCEL); RAM->settings_ctx = 0; RAM->settings_label = 0; }
+
+ /* One line per item, "<label>: <value>" ("--" when the feature gives no value or is busy). */
+ static void fx_settings_render(void) {
+@@ -309,6 +315,7 @@
+         for (uint32_t k = 0; k < v; k++) text[n++] = value[k];
+     }
+     text[n] = 0;
++    STOCK_CALL(IO, ABOUT_COLOUR, RAM->settings_label, gp50_pbx_display(PBX_DISP_GLOW), 0u);
+     STOCK_CALL(IO, LABEL_SET_TEXT, RAM->settings_label, buffer);
+     RAM->settings_ms = gp50_millis();
+ }
+@@ -343,10 +350,16 @@
+ }
+ const char *gp50_settings_label(uint32_t text_id) {
+     const gp50_feature_entry *f = fx_menu_owner();
++    if ((text_id & 0xff) == 0x48u && f) return "Display\nPARA Tema";
+     if ((text_id & 0xff) == SET_TILE_TEXT && f) return f->menu_title;
+     return (const char *)STOCK_CALL(IO, UI_TEXT, text_id);
+ }
++static __attribute__((noinline)) uint32_t pfw_original_encoder(uint8_t *ctx, uint8_t *event);
+ uint32_t gp50_settings_encoder(uint8_t *ctx, uint8_t *event) {
++    if (event && pfw_settings(ctx,P_TURN,*(int32_t *)(event+4))) return 0;
++    return pfw_original_encoder(ctx,event);
++}
++static __attribute__((noinline)) uint32_t pfw_original_encoder(uint8_t *ctx, uint8_t *event) {
+     int32_t move = *(volatile int32_t *)(event + 4);
+     if (fx_tile_selected(ctx)) {
+         if (move > 0) return 0;                       /* last tile: stock would step past the end */
+@@ -362,7 +375,12 @@
+     }
+     return STOCK_CALL(IO, SET_ENCODER, ctx, event);
+ }
++static __attribute__((noinline)) uint32_t pfw_original_knob(uint8_t *ctx, uint8_t *event);
+ uint32_t gp50_settings_knob(uint8_t *ctx, uint8_t *event) {
++    if (event && pfw_settings(ctx,(3u | ((uint32_t)event[1]<<8)),*(int32_t *)(event+4))) return 0;
++    return pfw_original_knob(ctx,event);
++}
++static __attribute__((noinline)) uint32_t pfw_original_knob(uint8_t *ctx, uint8_t *event) {
+     if (!fx_tile_selected(ctx)) return STOCK_CALL(IO, SET_KNOB, ctx, event);
+     const gp50_feature_entry *f = fx_menu_owner();
+     uint32_t item = (uint32_t)event[1] - 1u;          /* knob 1..3 -> item 0..2 */
+@@ -374,14 +392,25 @@
+     fx_settings_render();
+     return 0;
+ }
++static __attribute__((noinline)) uint32_t pfw_original_press(uint8_t *ctx, uint8_t *event);
+ uint32_t gp50_settings_press(uint8_t *ctx, uint8_t *event) {
+-    if (fx_tile_selected(ctx)) return 0;              /* nothing to open on the feature tile */
++    if (event && pfw_settings(ctx,P_OK,0)) return 0;
++    return pfw_original_press(ctx,event);
++}
++static __attribute__((noinline)) uint32_t pfw_original_press(uint8_t *ctx, uint8_t *event) {
++    if (fx_tile_selected(ctx)) {
++        if (gp50_pbx_display(PBX_DISP_PREVIEW)) {
++            gp50_pbx_display(PBX_DISP_ACCEPT); fx_settings_render();
++        }
++        return 0;
++    }
+     return STOCK_CALL(IO, SET_PRESS, ctx, event);
+ }
+ #endif
+
+ void gp50_features_service(void) {
+     fx_screen_notice();
++    pfw_screen();
+     STOCK_CALL0(IO, GUARD_ENTER);
+     uint32_t pending = RAM->preset_loads != RAM->preset_seen;
+     RAM->preset_seen = RAM->preset_loads;
+@@ -474,7 +503,9 @@
+ uint32_t legacy_home_tick_stock(uint32_t ctx, uint32_t event);
+ uint32_t gp50_ui_home_tick(uint32_t ctx, uint32_t event) {
+     RAM->home_ctx = ctx;
+-    return legacy_home_tick_stock(ctx, event);
++    uint32_t result = legacy_home_tick_stock(ctx, event);
++    if (RAM->preset_loads == RAM->preset_seen) gp50_pbx_home_refresh();
++    return result;
+ }
+ uint32_t gp50_features_editor_text_active(void) { return RAM->editor_text; }
+ static void fx_screen_notice(void) {
+@@ -483,3 +514,213 @@
+     RAM->last_screen = now; RAM->editor_text = 0;
+     fx_deliver_on(GP50_EVENT_SCREEN, now - 1, now - 1, 0);
+ }
++
++/* Included in the private gp50_features.c overlay. The application window
++ * manager has already processed input enables, channels, forwarding and the
++ * stock controller filter before this global event can be delivered.
++ * Never install this as a USB/TRS/BLE receive callback or in an ISR. */
++#define PBX_GLOBAL_KEY 0x0068b010u
++uint32_t pbx_scenes_cc(const gp50_ctx *, uint32_t, uint32_t);
++uint32_t pbx_scenes_event(const gp50_ctx *, const gp50_event *);
++
++static __attribute__((noinline)) uint32_t gp50_pbx_dispatch(uint32_t value) {
++    if (RAM->preset_loads != RAM->preset_seen || !RAM->save_owner) return 1;
++    uint32_t screen = fx_screen();
++    if (screen != GP50_SCREEN_HOME && screen != GP50_SCREEN_EDITOR) return 1;
++    if (gp50_preset_number()+1u != RAM->save_owner) return 1;
++    for (uint32_t i=0; i<gp50_feature_count; ++i) {
++        const gp50_feature_entry *f = &gp50_feature_table[i];
++        if (f->event != pbx_scenes_event) continue;
++        if (!fx_claim(f, 1)) return 1;
++        uint32_t result = pbx_scenes_cc(&f->ctx, 104, value);
++        fx_release(f);
++        return result == 1 ? 0 : 1;
++    }
++    return 1;
++}
++
++uint32_t gp50_pbx_global_cc(uint32_t ctx, const uint32_t *message) {
++    (void)ctx;
++    if (!message || message[0] != PBX_GLOBAL_KEY || message[1] > 127) return 1;
++    if (RAM->pbx_ui.global) return 1;
++    if (message[1] > 2) { pbxf_message(&RAM->pbx_ui,PX_INDEX); RAM->pbx_ui.painted=0; return 1; }
++    uint32_t r=gp50_pbx_dispatch(message[1]);
++    RAM->pbx_ui.painted=0;
++    return r;
++}
++
++/* Ten entries originally share 0x16920. Legacy still calls it verbatim. */
++static const gp50_feature_entry *pfw_take(void);
++uint32_t gp50_pbx_family_cc(uint32_t ctx, const uint32_t *msg) {
++    if (!msg || (msg[0]&65535u)!=0xb010u || msg[1]>127 || pbxf_family(msg[0]>>16)==P_NO) return 4;
++    if (!RAM->pbx_ui.indexed) return STOCK_CALL(IO,0x16920,ctx,msg);
++    uint32_t screen=fx_screen();
++    if (screen!=GP50_SCREEN_HOME && screen!=GP50_SCREEN_EDITOR) return 4;
++    const gp50_feature_entry *f=pfw_take();
++    if (!f) return 4;
++    uint32_t result=pbx_scenes_ready(pbx_state(&f->ctx)) ?
++        pbxf_indexed(&RAM->pbx_ui,msg[0]>>16,msg[1]) : 4;
++    fx_release(f);
++    RAM->pbx_ui.painted=0;
++    return result;
++}
++#ifndef PBX_TABLE_FIXTURE
++#include "pbx_global_table.h"
++static const uint32_t pbx_global_table[130] = {
++    PBX_STOCK_ENTRIES, PBX_GLOBAL_KEY, (uint32_t)(uintptr_t)gp50_pbx_global_cc
++};
++#define PBX_TABLE_ADDRESS ((uint32_t)(uintptr_t)pbx_global_table)
++#define PBX_REGISTER(table, n) STOCK_CALL(IO, 0x177f6, table, n)
++#endif
++static __attribute__((noinline)) uint32_t gp50_pbx_forward_table(uint32_t table, uint32_t n) {
++    return PBX_REGISTER(table, n);
++}
++uint32_t gp50_pbx_global_register(uint32_t table, uint32_t n) {
++    if (table == 0x12da30u && n == 64u) { table = PBX_TABLE_ADDRESS; n = 65; }
++    return gp50_pbx_forward_table(table, n);
++}
++
++/* Board adapter for the one pinned 1.1.0. Compiled in gp50_features.c.
++ * Stock UI 0x1be7e and the editor read at 0x4735a. The Suite submitter
++ * 0x473b2 calls 0x4737a and refuses to split the fixed five-element unit. */
++uint32_t pbxf_read_order(uint8_t dst[10]) {
++    for (uint32_t i=0; i<10; ++i) dst[i] = (uint8_t)STOCK_CALL(IO,0x4735a,i);
++    return pbxf_order_ok(dst);
++}
++void pbxf_send_order(const uint8_t order[10]) {
++    if (pbxf_order_ok(order) && STOCK_CALL(IO,0x4737a,order) == 1u)
++        (void)STOCK_CALL(IO,0x473b2,order);
++}
++static uint32_t pfw_root(const uint8_t *ctx) {
++    if (!ctx) return 0;
++    const volatile uint8_t *p = ctx+0x1c;
++    return p[0] | ((uint32_t)p[1]<<8) | ((uint32_t)p[2]<<16) | ((uint32_t)p[3]<<24);
++}
++static uint32_t pfw_above(uint32_t panel) {
++    /* LVGL getters in the same build: active screen, last child, top and
++     * system layers. Never dereference a remembered panel after a switch. */
++    if (!panel) return 0;
++    uint32_t active = STOCK_CALL(IO,0x283e4,0);
++    if (!active || STOCK_CALL(IO,0x2da52,active,-1) != panel) return 0;
++    uint32_t top = STOCK_CALL(IO,0x28408,0), sys = STOCK_CALL(IO,0x2841a,0);
++    return !(top && STOCK_CALL(IO,0x2da72,top)) && !(sys && STOCK_CALL(IO,0x2da72,sys));
++}
++static void pfw_dirty(void) {
++    int16_t area[4];
++    area[0]=0; area[1]=0; area[2]=159; area[3]=127;
++    (void)STOCK_CALL(IO,0x2e726,0,area);
++}
++static uint32_t pfw_ready(void) {
++    return RAM->preset_loads == RAM->preset_seen && RAM->save_owner &&
++           RAM->save_owner == gp50_preset_number()+1u;
++}
++static const gp50_feature_entry *pfw_take(void) {
++    if (!pfw_ready()) return 0;
++    for (uint32_t i=0; i<gp50_feature_count; ++i) {
++        const gp50_feature_entry *f = &gp50_feature_table[i];
++        if (f->event == pbx_scenes_event) return fx_claim(f,1) ? f : 0;
++    }
++    return 0;
++}
++static uint32_t pfw_route(uint8_t *ctx, uint32_t word, int32_t delta, uint32_t from_global) {
++    gp50_pbx_ui *u = &RAM->pbx_ui;
++    uint32_t panel = pfw_root(ctx), redraw = 0, used = 0;
++    if (!panel || !!from_global != !!u->global) return 0;
++    uint32_t visible = !u->external && pfw_above(panel);
++    if (!visible) {
++        if (u->painted) { u->painted = 0; pfw_dirty(); }
++        return 0;
++    }
++    const gp50_feature_entry *f = pfw_take();
++    if (!f) {
++        if (u->page == P_HOME) return 0;
++        if (word == P_BACK) {
++            pbxf_exit(u); u->painted = 0; pfw_dirty(); return 1;
++        }
++        return word == P_OK || word == P_LONG || word == P_DOUBLE || (word & 255u) == 3;
++    }
++    PbxState *s = pbx_state(&f->ctx);
++    if (s && pbx_scenes_ready(s)) {
++        if (!u->painted || u->panel != panel) redraw = 1;
++        u->panel = panel;
++        redraw |= pbxf_sync(u,s);
++        if (word && u->valid) {
++            if (u->global == 2 && (word == P_OK || word == P_BACK)) {
++                if (word == P_OK) u->theme = u->selection & 3u;
++                pbxf_exit(u); used = 1;
++            } else used = pbxf_input(u,s,word,delta);
++            if (used & P_REQUEST) {
++                uint32_t result=pbx_scenes_command(s,used&255u,(used>>8)&255u,
++                    (used>>16)&255u,(used>>24)&7u,0);
++                pbxf_complete(u,s,result);
++                used=1;
++            }
++            if (used) redraw = 1;
++            if (from_global == !!u->global && u->page != P_HOME) redraw |= pbxf_sync(u,s);
++            else if (!from_global && used && u->page == P_HOME) {
++                u->panel = panel; redraw |= pbxf_sync(u,s);
++            }
++        }
++        u->painted = (uint8_t)(u->valid && !u->external);
++    }
++    fx_release(f);
++    if (redraw) pfw_dirty();
++    return used;
++}
++void gp50_pbx_home_refresh(void) {
++    if (gp50_screen() != GP50_SCREEN_HOME || !RAM->home_ctx) return;
++    if (RAM->pbx_ui.global) pbxf_exit(&RAM->pbx_ui);
++    (void)pfw_route((uint8_t *)(uintptr_t)RAM->home_ctx,0,0,0);
++}
++static uint32_t pfw_home(uint32_t ctx, uint32_t word, int32_t delta) {
++    /* Original controls must never be lost when PBx has no panel. */
++    if (gp50_screen() != GP50_SCREEN_HOME || !ctx) return 0;
++    if (RAM->pbx_ui.page==P_HOME && word != P_OK) return 0;
++    return pfw_route((uint8_t *)(uintptr_t)ctx,word,delta,0);
++}
++static uint32_t pfw_display_tile(const uint8_t *ctx) {
++    return ctx && ctx[SET_PAGE]==1 && ctx[SET_SLOT]==1;
++}
++static uint32_t pfw_settings(uint8_t *ctx, uint32_t word, int32_t delta) {
++    gp50_pbx_ui *u = &RAM->pbx_ui;
++    if (!ctx || (STOCK_CALL0(IO,WINDOW_CURRENT)&255u) != SET_WINDOW) return 0;
++    if (u->global) return pfw_route(ctx,word,delta,1);
++    if ((word & 255u) == 3 && !delta) return 0;
++    if (word == P_OK && pfw_display_tile(ctx)) {
++        pbxf_global_open(u);
++        u->global=2; u->page=P_THEME; u->selection=u->theme;
++    } else if (fx_tile_selected(ctx) && (word==P_OK || word==P_K1 || word==P_K2 || word==P_K3)) {
++        pbxf_global_open(u);
++        if (word==P_K1) { u->page=P_SCENES; u->selection=u->active<3 ? u->active : 0; }
++        if (word==P_K2) { u->page=P_THEME; u->selection=u->theme; }
++        if (word==P_K3) { u->page=P_MIDI; u->selection=!!u->indexed; }
++    } else return 0;
++    (void)pfw_route(ctx,0,0,1);
++    if (!u->valid || !u->painted) { pbxf_exit(u); return 0; }
++    return 1;
++}
++uint32_t gp50_pbx_settings_back(uint8_t *ctx, uint8_t *event) {
++    if (pfw_settings(ctx,P_BACK,0)) return 0;
++    return STOCK_CALL(IO,SET_BACK,ctx,event);
++}
++static void pfw_screen(void) {
++    gp50_pbx_ui *u = &RAM->pbx_ui;
++    uint32_t window = STOCK_CALL0(IO,WINDOW_CURRENT) & 255u;
++    if (window != (u->global ? 9u : 3u) || RAM->preset_loads != RAM->preset_seen) {
++        pbxf_exit(u); u->painted = u->external = 0;
++        return;
++    }
++    if (u->global == 1 && RAM->settings_ctx) {
++        (void)pfw_route((uint8_t *)(uintptr_t)RAM->settings_ctx,0,0,1);
++    }
++}
++/* Only call in stock flush callback 0x40786. Write the finite clip and
++ * forward the original area and buffer exactly once, including on error.
++ * The original callback retains its separate lv_disp_flush_ready call. */
++uint32_t gp50_pbx_flush(uint32_t x1, uint32_t x2, uint32_t y1, uint32_t y2, uint16_t *pixels) {
++    gp50_pbx_ui *u = &RAM->pbx_ui;
++    uint32_t window = STOCK_CALL0(IO,WINDOW_CURRENT) & 255u;
++    if (u->painted == 1 && pbxf_slot_allowed(window,u,pfw_ready()) && pfw_above(u->panel))
++        (void)pbxf_draw(u,pixels,x1,x2,y1,y2);
++    return STOCK_CALL(IO,0x48722,x1,x2,y1,y2,pixels);
++}
+--- a/sdk/sdk/nds/components/platform/gp50_features.h
++++ b/sdk/sdk/nds/components/platform/gp50_features.h
+@@ -60,6 +60,7 @@
+     uint32_t settings_ctx;     /* Global settings window context while the feature tile is selected, else 0 */
+     uint32_t settings_label;   /* label the platform made on that tile's panel (deleted with the panel), else 0 */
+     uint32_t settings_ms;      /* gp50_millis() of the last tile panel refresh */
++    gp50_pbx_ui pbx_ui;
+     uint8_t load_area[GP50_AREA_BYTES];
+     uint8_t save_records[GP50_AREA_RECORDS];
+ } gp50_features_ram;
+--- a/sdk/sdk/nds/components/platform/gp50_services.c
++++ b/sdk/sdk/nds/components/platform/gp50_services.c
+@@ -395,13 +395,16 @@
+     if (header) { STOCK_CALL(IO, OBJ_POS, header, 0, 0x57); STOCK_CALL(IO, OBJ_SIZE, header, 160, 41); }
+     STOCK_CALL(IO, EDITOR_TITLE, c);
+ }
++static void pbx_external_notice(uint32_t);
+ uint32_t gp50_home_title(const char *text) {
+     uint32_t c = svc_home_ctx(), label = c ? svc_word(c + HOME_TITLE) : 0;
+     if (!label || !text || gp50_screen() != GP50_SCREEN_HOME) return GP50_REFUSED;
++    pbx_external_notice(1);
+     svc_set_text(label, text);
+     return GP50_OK;
+ }
+ void gp50_home_title_restore(void) {
++    pbx_external_notice(0);
+     uint32_t c = svc_home_ctx(), label = c ? svc_word(c + HOME_TITLE) : 0;
+     if (label && gp50_screen() == GP50_SCREEN_HOME) svc_set_text(label, (const char *)(uintptr_t)STOCK_CALL0(IO, PRESET_NAME));
+ }
+@@ -413,9 +416,11 @@
+     STOCK_CALL(IO, OBJ_SHOW, STOCK_CALL(IO, OBJ_CHILD, tile, 1), 1);
+     STOCK_CALL(IO, BAR_RANGE, tile, 0, 100);
+     STOCK_CALL(IO, BAR_VALUE, tile, percent > 100 ? 100 : percent, 0);
++    pbxf_assigned(&gp50_features_ram_block->pbx_ui,knob,name,value,percent);
+     return GP50_OK;
+ }
+ void gp50_home_knob_tile_reset(uint32_t knob) {
++    pbxf_assigned(&gp50_features_ram_block->pbx_ui,knob,0,0,0);
+     uint32_t c = svc_home_ctx(), tile = c && knob < GP50_KNOBS ? svc_word(c + HOME_KNOBS + 4 * knob) : 0;
+     if (!tile || gp50_screen() != GP50_SCREEN_HOME) return;
+     svc_set_text(STOCK_CALL(IO, OBJ_CHILD, STOCK_CALL(IO, OBJ_CHILD, tile, 0), 0), (const char *)(uintptr_t)STOCK_CALL(IO, STOCK_TEXT, knob + 12));
+@@ -523,3 +528,80 @@
+     return GP50_OK;
+ }
+ #endif
++
++/* Private service pair, only in the extended GP-50 1.1.0 build.
++ * Home knob 3 and CC7 call 0x472d8, Home reads 0x472d0. No Master access. */
++uint32_t gp50_pbx_patch_volume_get(void) {
++    return STOCK_CALL0(IO, 0x472d0) & 0xffu;
++}
++uint32_t gp50_pbx_patch_volume_set(uint32_t v) {
++    if (v > 100) return GP50_REFUSED;
++    if (gp50_pbx_patch_volume_get() != v) (void)STOCK_CALL(IO, 0x472d8, v);
++    return gp50_pbx_patch_volume_get() == v ? GP50_OK : GP50_REFUSED;
++}
++
++/* This translation unit is already built with the board's floating point ABI. */
++#define PBX_VISUAL (&gp50_features_ram_block->pbx_ui)
++static void pbx_external_notice(uint32_t active) {
++    gp50_pbx_ui *u = PBX_VISUAL;
++    if (!!u->external != !!active) { u->external = (uint8_t)!!active; u->painted = 0; }
++}
++uint32_t gp50_pbx_display(uint32_t command) {
++    /* Compatibility calls in the v2 scene loader and the stock GLOBAL tile. */
++    gp50_pbx_ui *u = PBX_VISUAL;
++    if (command == PBX_DISP_GLOW) return 0xffff9fe7u;
++    if (command == PBX_DISP_PREVIEW) return 0;
++    if (command == PBX_DISP_CANCEL) u->assigned = 0;
++    return u->theme;
++}
++void gp50_pbx_notice(uint32_t slot) {
++    /* No painting from a host callback. A new readback is made at the tick. */
++    PBX_VISUAL->pending = (uint8_t)(slot < 3 ? slot+1 : P_NO);
++}
++uint32_t gp50_pbx_layout_get(void) {
++    return PBX_VISUAL->hidden | (PBX_VISUAL->short_layout ? 0x10000u : 0);
++}
++void gp50_pbx_layout_set(uint32_t layout) {
++    PBX_VISUAL->hidden = (uint16_t)layout;
++    PBX_VISUAL->short_layout = (uint8_t)!!(layout & 0x10000u);
++}
++void pbxf_ordinal_name(uint32_t b, uint32_t ordinal, char *dst, uint32_t n) {
++    if (b < GP50_BLOCKS && b != GP50_NS && b != GP50_CAB && ordinal < gp50_block_model_count(b))
++        (void)svc_text(dst,n,TEXT_MODEL,b,ordinal);
++}
++static uint8_t pfs_percent(float x) {
++    return x >= 0.0f && x <= 1.005f ? (uint8_t)(x*100.0f+0.5f) : P_NO;
++}
++void pbxf_metrics(gp50_pbx_ui *u) {
++    uint32_t v = gp50_dsp_load();
++    u->cpu = v <= 100u ? (uint8_t)v : P_NO;
++    u->arm = u->monitor = P_NO;
++    gp50_load load;
++    if (gp50_load_get(&load)==GP50_OK && load.status==GP50_METER_OK) {
++        u->arm = pfs_percent(load.arm); u->monitor = pfs_percent(load.dsp);
++    }
++}
++uint32_t pbxf_dirty(void) { return STOCK_CALL0(IO,0x47620) != 0; }
++void pbxf_read_home(gp50_pbx_ui *u) {
++    uint32_t ctx = svc_home_ctx();
++    if (!ctx || u->global) return;
++    const volatile uint8_t *p = (const volatile uint8_t *)(uintptr_t)ctx;
++    const volatile uint8_t *name = (const volatile uint8_t *)(uintptr_t)STOCK_CALL0(IO,PRESET_NAME);
++    uint32_t i = 0;
++    while (name && i<10 && name[i]) {
++        u->name[i] = (char)(name[i]>=32 && name[i]<127 ? name[i] : '?'); ++i;
++    }
++    u->name[i] = 0;
++    uint32_t master = pfs_percent(svc_as_float(svc_u32_at(ctx+0xc0u)));
++    u->master = master>100 ? 0u : (uint8_t)master;
++    float bpm = svc_as_float(svc_u32_at(ctx+0xc4u));
++    u->bpm = bpm>=0.0f && bpm<1000.0f ? (uint16_t)(bpm+0.5f) : 0;
++    u->volume = (uint8_t)gp50_pbx_patch_volume_get();
++    u->battery = p[0x60] <= 4 ? p[0x60] : 4;
++    u->flags = (p[0xcc] ? P_DIRTY : 0) | (p[0xcd] ? P_DRUM : 0) |
++               (p[0xce] ? P_EXP : 0) | (STOCK_CALL0(IO,0x1480e) ? P_CHARGE : 0);
++    if (p[0xcf]) {
++        if (p[0xd0]) u->flags |= P_BT;
++        else u->flags |= P_SEARCH | ((gp50_millis() & 512u) ? P_BT : 0u);
++    }
++}

@@ -1,0 +1,243 @@
+{
+  "base_regions": {
+    "b": [
+      1447904,
+      "5f91d127bdec75eb178bac6f33e04563f3033a04f336d800e363eea89e740c72"
+    ],
+    "c": [
+      57344,
+      "78fec0577d3917e9bff76234055f60a307eec92b682c3b1aec76b01735be19e1"
+    ],
+    "e": [
+      184320,
+      "c8af21848fa886c28825338131538a9d9f36f99f62afa35c2fa0d7117078c2f0"
+    ],
+    "f": [
+      278500,
+      "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
+    ],
+    "g": [
+      359324,
+      "a35067c031481db8d0f992a74be3b79051ae14a504bb8241dd70f7689bebca82"
+    ]
+  },
+  "catalog_header": "dc13a9079eb12f11f633d944ebb9e3a03065a16b0821c9a62ba2a80b3e662e51",
+  "clock_sections": {
+    "control": {
+      "bytes": 5832,
+      "ceiling": "0x1a9300",
+      "code_end": "0x1a9108",
+      "end": "0x1a91dc",
+      "instructions_bytes": 4924,
+      "room": 292,
+      "sha256": "2177e430d2411debf372df505f82248a98c7a4dc51a722478a1e3df95c6a727f",
+      "start": "0x1a7b14"
+    },
+    "display": {
+      "bytes": 9096,
+      "ceiling": "0x1a77d4",
+      "code_end": "0x1a6cba",
+      "end": "0x1a6fcc",
+      "instructions_bytes": 5052,
+      "room": 2056,
+      "sha256": "69aa6e3fb4e0652ca970e7e18dc2ad91f37728789b7afe5c5db715fed895b28e",
+      "start": "0x1a4c44"
+    },
+    "midi": {
+      "bytes": 116,
+      "ceiling": "0x19df7e",
+      "code_end": "0x19df64",
+      "end": "0x19df64",
+      "instructions_bytes": 116,
+      "room": 26,
+      "sha256": "62460d0a9a947fadbc7730b87fd0c0dd3c595869620b2f362218522fc85ead1d",
+      "start": "0x19def0"
+    },
+    "routes": {
+      "bytes": 426,
+      "ceiling": "0x19e254",
+      "code_end": "0x19e21c",
+      "end": "0x19e21c",
+      "instructions_bytes": 426,
+      "room": 50,
+      "sha256": "72194354a55f2d1238e8cb73d44a150784406153de872246b639b90f08d03bb1",
+      "start": "0x19e072"
+    },
+    "saving": {
+      "bytes": 4876,
+      "ceiling": "0x175d00",
+      "code_end": "0x172a8e",
+      "end": "0x172be8",
+      "instructions_bytes": 4178,
+      "room": 12568,
+      "sha256": "735d0bb00388773ff3ad3e73f69aba22f4fb0dd978927d85e88ef35499fdfbf9",
+      "start": "0x1718dc"
+    }
+  },
+  "edited": [
+    "scripts/nds_ui/b_link.py",
+    "scripts/nds_ui/component_ram.py",
+    "scripts/nds_ui/features/external_components_c.py",
+    "scripts/nds_ui/stock_api.json",
+    "sdk/nds/components/gp50.h",
+    "sdk/nds/components/platform/chain.c",
+    "sdk/nds/components/platform/control.c",
+    "sdk/nds/components/platform/control.h",
+    "sdk/nds/components/platform/font.inc",
+    "sdk/nds/components/platform/gp50_features.c",
+    "sdk/nds/components/platform/gp50_features.h",
+    "sdk/nds/components/platform/gp50_services.c",
+    "sdk/nds/components/platform/lcd.c",
+    "sdk/nds/components/platform/panel.h",
+    "sdk/nds/components/platform/pbx_global_table.h",
+    "sdk/nds/components/platform/pbx_scenes.h"
+  ],
+  "features": "ccf5f3c5de0d25b7ebbeb58b33cf75670df1b1a140c5ff066fa51276b5a1a492",
+  "firmware": "c1a33b50c90faa46365db463773142bc6fca467f931ca98b51415981d6690055",
+  "flags": [
+    "-Os",
+    "-ffreestanding",
+    "-fno-common",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-fno-builtin",
+    "-mno-ext-perf2",
+    "-mno-ext-string",
+    "-mcmodel=large",
+    "-fstack-usage",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-std=c11",
+    "-fno-jump-tables",
+    "-mcmodel=medium",
+    "-mconfig-fpu=0",
+    "-ffixed-$fs6",
+    "-ffixed-$fs7",
+    "-mno-fp-as-gp",
+    "-fno-function-cse"
+  ],
+  "frames": {
+    "action": 32,
+    "band": 24,
+    "bottom.constprop": 24,
+    "clock_commit": 24,
+    "clock_draw": 56,
+    "clock_input": 16,
+    "dismiss": 24,
+    "field": 32,
+    "finish": 32,
+    "gp50_pbx_dispatch": 24,
+    "pbxf_assigned": 24,
+    "pbxf_complete": 32,
+    "pbxf_draw": 112,
+    "pbxf_exit": 0,
+    "pbxf_input": 48,
+    "pbxf_message": 24,
+    "pbxf_slot_allowed": 16,
+    "pbxf_sync": 64,
+    "pending": 16,
+    "pf_box": 56,
+    "pf_fill": 24,
+    "pf_glyph": 48,
+    "pf_header.isra": 32,
+    "pf_left": 0,
+    "pf_list_row.constprop": 56,
+    "pf_number": 0,
+    "pf_print.constprop": 40,
+    "pf_text": 56,
+    "pfw_route": 48,
+    "post": 48,
+    "pre": 48,
+    "present": 16,
+    "ready": 32,
+    "receive": 56,
+    "same_field": 24,
+    "say": 56,
+    "take": 16,
+    "valid_source": 16,
+    "visible": 16,
+    "w_apply": 48,
+    "w_backup": 32,
+    "w_done": 16,
+    "w_exit": 24,
+    "w_finish": 32,
+    "w_home": 16,
+    "w_k1": 16,
+    "w_k2": 16,
+    "w_k3": 16,
+    "w_register": 16,
+    "w_request": 40,
+    "w_rollback": 24,
+    "w_save": 24,
+    "w_submit": 16,
+    "w_transfer": 112,
+    "w_turn": 24,
+    "y_home": 16,
+    "y_screen": 32,
+    "y_strip_owner": 0,
+    "y_transfer": 48,
+    "z_abort": 24,
+    "z_cache": 48,
+    "z_commit": 16,
+    "z_guard": 32,
+    "z_load": 32,
+    "z_matches": 72,
+    "z_prepare": 64,
+    "z_title": 32,
+    "z_title_owner": 0
+  },
+  "native": "bad0c88b2f8d5e7a0e560d4000dad186d99ab730872c1ac73992269fb3426950",
+  "platform": "8aba96f6df604d5f5bb30dfc40dcf2a8b1540c313f181892ff026d03b92607bd",
+  "regions": {
+    "b": [
+      1453032,
+      "343844bc00f376d0ac3d926d24d30525dcbdbe4028ab66037991ba5b12022c40"
+    ],
+    "c": [
+      57344,
+      "78fec0577d3917e9bff76234055f60a307eec92b682c3b1aec76b01735be19e1"
+    ],
+    "e": [
+      184320,
+      "3fff40a165eb9e23f8c9e5ba453a91ff6ae512b8447b4f617d099c9c297d5dd0"
+    ],
+    "f": [
+      278500,
+      "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
+    ],
+    "g": [
+      359324,
+      "a35067c031481db8d0f992a74be3b79051ae14a504bb8241dd70f7689bebca82"
+    ]
+  },
+  "sdk": "8148a66794fb63bcb54426ac860b07d61fab060414b0a9434e52d44e38efd9fd",
+  "staged_firmware": "b91cfbbe6e0b454f2d84417262a144c081239b7a13b4120b74d1911b286c1a90",
+  "staged_sdk": "26247b7b7d5f64ecadcf445206afdefa8b29ba7522d641c4a9d48ec8f9a948b5",
+  "typography": {
+    "soft_lower": {
+      "sha256": "70ffd9039d8ceabd7349882b56badf647f5382d6a662d327905fb7176cf324f0",
+      "size": 1974,
+      "start": "0x1a6fe0",
+      "stop": "0x1a7796"
+    },
+    "soft_narrow": {
+      "sha256": "b3643f50b07807922e38b4ff09bc0cf1e2d358d2f26ae5845ff0080699eccb8d",
+      "size": 140,
+      "start": "0x17257c",
+      "stop": "0x172608"
+    },
+    "soft_small": {
+      "sha256": "ba6fc5abe245ad8f871403dd3c9e21a732ceb6184948c3076fee21ae4768f54d",
+      "size": 855,
+      "start": "0x1a51fc",
+      "stop": "0x1a5553"
+    },
+    "soft_upper": {
+      "sha256": "cab5b4fd376391f6c4ef29a1c0234cc8a6f7a961c7f86a044aa3b55f5e4afd8d",
+      "size": 2016,
+      "start": "0x1a63f0",
+      "stop": "0x1a6bd0"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "abi": 3,
+  "callbacks": {
+    "event": "pbx_scenes_event",
+    "get": "pbx_scenes_get",
+    "menu_change": "pbx_scenes_menu_change",
+    "menu_value": "pbx_scenes_menu_value",
+    "preset_load": "pbx_scenes_load",
+    "preset_save": "pbx_scenes_save",
+    "set": "pbx_scenes_set",
+    "status": "pbx_scenes_status"
+  },
+  "host": {
+    "max_reply_bytes": 40,
+    "selector": 119,
+    "set_bytes": 8
+  },
+  "id": "pbx_scenes",
+  "menu": {
+    "items": [
+      "PARA",
+      "K1",
+      "K2"
+    ],
+    "title": "PBx"
+  },
+  "preset_bytes": 176,
+  "resources": {
+    "stack_bytes": 512,
+    "state_bytes": 1280,
+    "tick_us": 0
+  },
+  "sources": [
+    "pbx_scenes_main.c",
+    "pbx_scenes_format.c",
+    "pbx_scenes_menu.c",
+    "pbx_scenes_midi.c"
+  ]
+}

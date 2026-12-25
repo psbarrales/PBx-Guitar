@@ -1,0 +1,8 @@
+{
+  "abi": 3,
+  "id": "pbx_layout",
+  "sources": ["pbx_layout_main.c"],
+  "callbacks": {"preset_load": "pbx_layout_load", "preset_save": "pbx_layout_save"},
+  "preset_bytes": 2,
+  "resources": {"state_bytes": 0, "stack_bytes": 128, "tick_us": 0}
+}
