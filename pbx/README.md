@@ -2,6 +2,10 @@
 
 This is the source for PBx Guitar **Z1.1.0B**, an unofficial modification for the GP-50 running the 1.1.0 firmware family. It is a fork of [Peppercorn](https://github.com/sfranjou/Peppercorn/tree/0c04c3022db8a2157018f8323309b58c40b2d6fd) by Sebastian Franjou. That precise commit is the parent of this port. The original tree, tools, installer and notices are retained. Peppercorn's hosted installer builds Peppercorn. It does not build PBx.
 
+## Language variants (C, D and E)
+
+The B build below is the common, known physical baseline. For a fixed-language alternative, use the [language build and verification guide](locale/README.md). It explains how to compile English (`en`, Z1.1.0C), Spanish (`es`, Z1.1.0D), or Portuguese (`pt`, Z1.1.0E) with the same source. No per-language branches or on-device selector are required. PBx's own menus are localized; original Valeton menus are unchanged. All three variants passed offline validation; physical tests are pending.
+
 ## Operation and evidence
 
 - Press PARA on Home. Turn the left knob to preview BASE, SC1 or SC2. EDIT CHAIN opens the original editor for that scene. A new slot starts as a working copy. Short PARA and hold-to-reorder belong to the editor. There is one AMP and one CAB. The port adds no DSP instances or parallel routes.
@@ -57,7 +61,7 @@ The maintainer verification on Apple Silicon used 15 previously compiled and inp
 
 Preserve the original firmware, a known working firmware version, and verified independent backups of presets and global settings. Before any manual installation, check the model and power supply. Follow Valeton's official GP-50 and Suite instructions, including the documented Restore procedure if normal update mode fails. To revert, use a trusted compatible official image and restore your backups if necessary. Stock firmware may ignore or discard PBx scene data. Reverting Git changes has no effect on the pedal.
 
-Future changes should branch from this commit. Review any upstream update in isolation. Addresses, service contracts, toolchain output and memory limits are specific to this base. Changing a digest is not a compatibility test.
+Future changes should start from the current source on `main`. Review any upstream update in isolation. Addresses, service contracts, toolchain output and memory limits are specific to this base. Changing a digest is not a compatibility test.
 
 ## Licensing
 

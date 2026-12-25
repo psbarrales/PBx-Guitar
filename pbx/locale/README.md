@@ -1,6 +1,6 @@
 # PBx Guitar · fixed-language GP-50 builds
 
-Choose one language at build time. Each file keeps that language through reboots and preset changes. There is no language page, runtime translation table or saved language preference. Changing the language requires a different image.
+All three languages share one source tree on `main`. Choose one language at build time. Each file keeps that language through reboots and preset changes. There is no language page, runtime translation table or saved language preference. Changing the language requires a different image.
 
 | Build switch | Device version | PBx text | HTFW bytes |
 | --- | --- | --- | ---: |
@@ -32,12 +32,25 @@ Add `--screens /new/private/directory` to one command to export its 160 × 128 P
 
 ## Compose a private image
 
-Use an authorized GP-50 1.1.0 input and the exact retained or locally built [B](../README.md). B's SHA-256 is `a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323`. Building B from scratch also requires the private original artwork. The assembler accepts only B with that digest. It does not fetch inputs. Keep all firmware, artwork and generated files outside this checkout.
+Use an authorized GP-50 1.1.0 input and the exact retained or locally built [B](../README.md#full-local-verification-for-maintainers). B's SHA-256 is `a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323`. Building B from scratch also requires the private original artwork. The assembler accepts only B with that digest. It does not fetch inputs. Keep all firmware, artwork and generated files outside this checkout.
+
+From the repository root, set `STOCK` to the authorized original BIN, `PBX_B` to the verified B image, `NDS_PREFIX` to the NDS32 toolchain prefix, `LZO_LIBRARY` to the liblzo2 shared library and `PRIVATE` to an existing private output directory outside the checkout. Use absolute paths. Run only the command for the desired language, or run all three to produce three independent images:
 
 ```sh
+# English: C
+python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
+  --language en --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
+  --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0C-EN.bin"
+
+# Español: D
 python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
   --language es --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
   --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0D-ES.bin"
+
+# Português: E
+python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
+  --language pt --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
+  --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0E-PT.bin"
 ```
 
 Omit `--output` to validate in memory. Output must be a new file. The command runs the host checks, links B and the requested variant, checks addresses, static frames and read-only sections, then verifies input identity, the stock and B round trips, header and region CRCs, region destinations and sizes, permitted byte spans, candidate readback and inverse reconstruction of B. C/G/F must match B exactly. English changes only the suffix byte in the decoded application. No device or network service is needed.
