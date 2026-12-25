@@ -4,11 +4,6 @@
 #include <string.h>
 #include <stdio.h>
 #include "flow.h"
-#ifndef BASELINE
-#include "language.h"
-#else
-enum { P_LANGUAGE=P_REPAIR, L_COUNT=3, LANGUAGE_ROW=2, DELETE_ROW=3 };
-#endif
 
 static gp50_features_ram ram;
 gp50_features_ram *const gp50_features_ram_block=&ram;
@@ -51,36 +46,20 @@ static void capture(const char *title, unsigned index) {
     assert(fwrite(full,1,sizeof full,stdout)==sizeof full);
 }
 
-static void render(unsigned language) {
+static void render(unsigned tone) {
     gp50_pbx_ui *u=&ram.pbx_ui;
     WPrompt *v=wp();
     *u=(gp50_pbx_ui){.valid=1,.page=P_HOME,.number=12,.battery=4,.flags=P_EXP|P_BT,
         .active=0,.scene=0,.slots=7,.master=70,.volume=62,.bpm=128,.name="Blue Lead",
         .path={.n=10,.tag={1,0,2,9,3,4,5,6,7,8},.on=0x176}};
     *v=(WPrompt){0};
-#ifndef BASELINE
-    u->language=language;
-    if (language>=L_COUNT) assert(language_of(u)==0);
-    for(unsigned k=0;k<T_COUNT;k++) {
-        const char *s=pbx_text(u,k);
-        assert(*s && strlen(s)<=26);
-        for(;*s;s++) assert(((uint8_t)*s>=32 && (uint8_t)*s<127) ||
-                            ((uint8_t)*s>=128 && (uint8_t)*s<128+L_EXTRA));
-    }
-    assert(!strcmp(pbx_text(u,T_COUNT),"?"));
-    assert(label_mask(255)==label_mask('?'));
-#else
-    (void)language;
-#endif
+    u->theme=tone;
     capture("home",0);
     u->page=P_TOOLS; u->active=u->scene=2;
     capture("menu",0);
     u->page=P_HOME;
     for(unsigned k=0;k<3;k++) pbxf_assigned(u,k,"FEEDBACK","100%+",k*50);
     assert(u->level[2]==100);
-#ifndef BASELINE
-    assert(u->language==language);
-#endif
     strcpy(u->name,"WWWWWWWWWW"); u->number=99; u->flags|=P_DIRTY|P_CHARGE|P_DRUM;
     capture("home",1);
     u->page=P_TOOLS; u->selection=1;
@@ -92,21 +71,19 @@ static void render(unsigned language) {
     u->active=0; u->scene=2; u->slots=7;
     for(unsigned i=1;i<PX_LIMIT;i++) {u->message=i;capture("notice",i);}
     u->message=0; u->page=P_OPTIONS;
-    for(unsigned i=0;i<=DELETE_ROW;i++) {
+    for(unsigned i=0;i<3;i++) {
         u->selection=i; u->scene=2;
-#ifdef BASELINE
-        if(i==DELETE_ROW) continue;
-#endif
         capture("settings",i);
     }
-#ifndef BASELINE
-    u->selection=LANGUAGE_ROW; u->scene=0; capture("settings",4);
-    u->scene=1; capture("settings",5);
-    u->page=P_LANGUAGE;
-    for(unsigned i=0;i<L_COUNT;i++) {u->selection=i; capture("language",i);}
-    u->selection=L_COUNT;
-    assert(!pbx_wire_draw(u,&full[0][0],0,159,0,9));
-#endif
+    /* No third item except deletion of an existing inactive SC1/SC2. */
+    u->selection=0; u->scene=0; capture("settings",3);
+    u->selection=1; capture("settings",4);
+    u->scene=1;u->selection=2;capture("settings",5);
+    u->active=1;u->selection=1;capture("settings",6);
+    u->active=P_NO;capture("settings",7);
+    u->active=0;u->scene=2;u->slots=1;capture("settings",8);
+    u->selection=3;assert(!pbx_wire_draw(u,&full[0][0],0,159,0,9));
+    u->slots=7;u->selection=0;
     u->page=P_CONFIRM;
     for(unsigned s=1;s<3;s++) {u->scene=s; capture("confirm",s);}
     u->page=P_MIDI;u->focus=0;
@@ -140,9 +117,6 @@ static void render(unsigned language) {
 }
 int main(void) {
     WF->ctx.state=arena;
-    render(0);
-#ifndef BASELINE
-    render(1);render(2);render(255);
-#endif
+    for (unsigned tone=0;tone<4;tone++) render(tone);
     return ferror(stdout)!=0;
 }

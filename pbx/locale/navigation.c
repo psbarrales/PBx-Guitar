@@ -4,7 +4,6 @@
 #include "behavior.c"
 #undef main
 #include "flow.h"
-#include "language.h"
 
 static gp50_features_ram ram;
 gp50_features_ram *const gp50_features_ram_block=&ram;
@@ -60,75 +59,60 @@ static void open_settings(void) {
     assert(ui->page==P_TOOLS && !ui->selection);
     turn(1);press();assert(ui->page==P_OPTIONS && !ui->selection);
 }
-static void pick(void) {
-    open_settings();turn(1);turn(1);
-    assert(ui->selection==LANGUAGE_ROW);press();
-    assert(ui->page==P_LANGUAGE && ui->selection==language_of(ui));
-}
 static void close_settings(void) {
     assert(ui->page==P_OPTIONS);
     back();assert(ui->page==P_TOOLS && ui->selection==1);
     back();assert(ui->page==P_HOME);
 }
-static void choose(unsigned target) {
-    for(unsigned i=0;i<4;i++) turn(-1);
-    assert(!ui->selection);
-    for(unsigned i=0;i<target;i++) turn(1);
-    assert(ui->selection==target);
-}
-
 int main(void) {
     WF->ctx=ctx;load_record(NULL,0);
     source=1;tick();
-    assert(!ui->language && ui->valid && ui->bpm==128);
+    assert(ui->valid && ui->bpm==128 && ui->page==P_HOME);
     PbxState original=state;
     unsigned clean=changes;
-    for(unsigned from=0;from<3;from++) for(unsigned target=0;target<3;target++) {
-        pick();choose(from);press();close_settings();
-        pick();choose(target);
-        key(P_K1,+1);key(P_K2,-1);key(P_K3,+1);
-        key(P_DOUBLE,0);key(P_LONG,0);key(P_SAVE,0);
-        assert(ui->language==from && ui->selection==target && ui->page==P_LANGUAGE);
-        back();assert(ui->selection==LANGUAGE_ROW && ui->language==from);
-        press();assert(ui->selection==from);
-        choose(target);unsigned before=redraws;
-        press();assert(ui->language==target && ui->page==P_OPTIONS && redraws>before);
-        close_settings();
-        assert(!memcmp(&original,&state,sizeof state) && changes==clean);
-        assert(source==1 && !writes && ui->language==target);
+    /* Each round starts on the real Home callback. Check both bounds,
+     * turns on the wrong knobs, preview, cancel and return to Home. */
+    for (unsigned clock=0;clock<5;clock++) for (unsigned dest=0;dest<5;dest++) {
+        source=clock;open_settings();
+        turn(-1);assert(ui->selection==0);
+        press();assert(ui->page==P_PERF && ui->status==clock);
+        back();assert(ui->page==P_OPTIONS && !ui->selection);
+        turn(1);turn(1);turn(1);
+        assert(ui->selection==1 && ui->page==P_OPTIONS);
+        key(P_K1,1);key(P_K2,1);key(P_K3,-1);key(P_LONG,0);
+        assert(ui->page==P_OPTIONS && ui->selection==1);
+        press();assert(ui->selection==clock && ui->page==P_MIDI);
+        for(unsigned i=0;i<5;i++)turn(-1);
+        for(unsigned i=0;i<dest;i++)turn(1);
+        assert(ui->selection==dest && ui->status==clock && ui->page==P_MIDI);
+        back();assert(ui->page==P_OPTIONS && ui->selection==1 && source==clock && !writes);
+        close_settings();assert(!held && !memcmp(&original,&state,sizeof state) && changes==clean);
     }
-    pick();turn(+1);assert(ui->selection==2);
-    ui->selection=255;press();assert(ui->language==2 && ui->page==P_LANGUAGE);
-    back();close_settings();
-    ui->language=255;pick();assert(ui->selection==0);choose(1);press();close_settings();
-    assert(!writes && source==1 && ui->language==1);
-    pick();choose(2);busy=1;press();busy=0;
-    assert(ui->language==1 && ui->page==P_LANGUAGE);back();close_settings();
-    pick();choose(2);window=4;y_screen();
-    assert(ui->page==P_HOME && ui->language==1);
+    source=1;open_settings();busy=1;press();busy=0;
+    assert(ui->page==P_OPTIONS);
+    window=4;y_screen();assert(ui->page==P_HOME);
     assert(!event(GP50_SCREEN_EDITOR,P_LONG,0) && !event(GP50_SCREEN_EDITOR,P_OK,0));
     window=3;tick();
-    ++slot;load_record(NULL,0);tick();assert(ui->language==1 && ui->number==slot);
-    open_settings();press();assert(ui->page==P_PERF && ui->status==1);
-    back();turn(1);press();turn(-1);back();assert(!writes && source==1);
-    press();turn(-1);press();assert(writes==1 && source==0 && ui->language==1);
+    ++slot;load_record(NULL,0);tick();assert(ui->number==slot);
+    open_settings();turn(1);press();turn(-1);press();
+    assert(writes==1 && source==0 && ui->page==P_OPTIONS);
     close_settings();
     press();key(P_K1,1);key(P_K1,1);key(P_K2,-1);key(P_K3,-1);
     assert(ui->scene==2 && state.active==0);
     assert(!event(GP50_SCREEN_HOME,P_OK,0) && state.active==2);
-    tick();assert(ui->language==1);
-    press();key(P_K1,-1);key(P_K1,-1);turn(1);press();
-    turn(1);turn(1);turn(1);assert(ui->selection==LANGUAGE_ROW);
+    tick();press();key(P_K1,-1);key(P_K1,-1);turn(1);press();
+    turn(1);turn(1);turn(1);assert(ui->selection==1);
     close_settings();
     assert(pbx_scenes_cc(&ctx,104,0)==PBX_CC_APPLIED);
-    tick();assert(ui->active==0 && ui->language==1);
+    tick();assert(ui->active==0);
     press();key(P_K1,1);key(P_K1,1);turn(1);press();
-    turn(1);turn(1);turn(1);assert(ui->selection==DELETE_ROW);
+    turn(1);turn(1);turn(1);assert(ui->selection==2);
     press();assert(ui->page==P_CONFIRM);
     back();close_settings();assert(state.bank.flags&4u);
-    assert(writes==1 && ui->language==1);
+    assert(writes==1 && source==0 && forwards);
     memset(&ram,0,sizeof ram);tick();
-    assert(language_of(ui)==0 && writes==1 && forwards);
-    printf("PASS %u routed buttons, %u redraws, 9 locale pairs, cancel, busy gate, editor, preset, CC104, clock, deletion guard and RAM reset\n",events,redraws);
+    assert(ui->page==P_HOME && ui->valid && writes==1);
+    assert(events>=466);
+    printf("PASS %u routed buttons, %u redraws, 25 clock previews, Settings bounds, cancel, editor, CC104, protected BASE, deletion guard and RAM reset\n",events,redraws);
     return 0;
 }

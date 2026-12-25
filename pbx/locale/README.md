@@ -1,70 +1,57 @@
-# PBx Guitar · three-language interface for the GP-50
+# PBx Guitar · fixed-language GP-50 builds
 
-This branch is an offline source candidate on PBx Z1.1.0B (`992735d11c8c9ae36d10bf01e4147ad88e7f8265`). The usual [B workflow](../README.md) still targets the unmodified B release. This folder has a separate, temporary build. It does not package an update.
+Choose one language at build time. Each file keeps that language through reboots and preset changes. There is no language page, runtime translation table or saved language preference. Changing the language requires a different image.
 
-## How to use the selector
+| Build switch | Device version | PBx text | HTFW bytes |
+| --- | --- | --- | ---: |
+| `--language en` | Z1.1.0C | English | 1,515,642 |
+| `--language es` | Z1.1.0D | Español | 1,515,632 |
+| `--language pt` | Z1.1.0E | Português | 1,515,616 |
 
-From Home, press PARA, select **SETTINGS** and open **LANGUAGE**. Turn PARA to highlight English, Español or Português. The marker on the right identifies the active choice. Short PARA applies it and returns to Settings. EXIT cancels. Language switching never calls the clock setter, a preset command, a save service or a MIDI transmitter.
-
-The choice survives screen and preset changes **for the current session**. English is the initial value and the fallback for any invalid code. The selector states this limit in the current language. The SDK clears the component arena at startup ([platform source](../../sdk/sdk/nds/components/platform/gp50_features.c#L58)). The [feature API](../../sdk/sdk/DEVELOPER_GUIDE.md#L116) provides per-preset records. There is no validated PBx global preference slot. A byte in a preset could make language depend on the selected song. The stock global record, clock source and MIDI settings already have their own owners. All stay untouched.
+The version field at `0x140f34` holds eight bytes, including the NUL. The [pinned version validator](../../sdk/scripts/ui_theme.py#L139) allows a single suffix, so the filename carries the two-letter language code. C, D and E identify equivalent variants of B. They do not form an upgrade sequence.
 
 ## Scope
 
-- The PBx renderer localizes the scene selector, Settings, Resources, Clock Source, deletion question, notices, the scene step of SAVE, whole-destination warning and error/recovery messages.
-- Home keeps the original scene tags, preset name, module abbreviations, Master, BPM, P-VOL, assigned controls, icons and colors. Physical labels such as PARA, SAVE and EXIT stay consistent with the pedal.
-- The original Valeton editor, name/number dialog, GLOBAL, tuner, drum and looper still use their existing resources. The stock editor's ASCII status interface and its exceptional `CHECK` and `BAD DATA` tags are unchanged. No verified SDK service adds another stock language or safely replaces those resource tables.
-- The selection lives at byte 159 of the existing 160-byte `gp50_pbx_ui`, after the three knob values. Compile-time assertions guard both offsets. There is no heap allocation, added framebuffer, scene format change, DSP change, global write or new gesture in the editor.
+Home → PARA opens the PBx menu. K1 previews BASE / SC1 / SC2. EDIT CHAIN opens the original editor for the selection. SETTINGS contains Resources, Clock Source and, when permitted, deletion of a secondary scene. EXIT returns without applying a clock preview. The original name and number dialog precedes the localized scene step. Only SAVE commits the choice.
 
-## Run locally
+The generator substitutes 49 entries in private copies of the PBx LCD and SAVE renderers. Technical labels, preset names, model names and original Valeton menus retain B's behavior. The GP-50 editor, GLOBAL, tuner, drum, looper, startup artwork, DSP, scene records, MIDI mappings, clock service, EXP and storage logic stay on B. Stock text can still appear in English. This branch supersedes the session selector experiment at `8f34634dd48e1323439dc85d4d71d5dd2f44f368`. The [B build](../README.md) remains available unchanged.
 
-Use Python 3.11+, Git and a C11 compiler. For cross-checks supply the same NDS32 tools as B. The measured target used GCC 16.2.0 and the pinned linker flags. A target build must first reproduce the B section and frame checks. The commands below run from the checkout root.
+## Check without a firmware file
+
+Run from the repository root with Python 3.11 or later, Git and a C11 compiler. The host tests need no vendor firmware or private artwork. Use the NDS32 toolchain described in the [B instructions](../README.md) to check the link. Omit `--sanitize` if the host compiler has no ASan or UBSan.
 
 ```sh
-python3 -IBS pbx/locale/check.py
-python3 -IBS pbx/locale/check.py --nds "$NDS_PREFIX" --sanitize
-python3 -IBS pbx/locale/check.py --screens "$HOME/pbx-language-proof"
+python3 -IBS pbx/locale/check.py --language es --sanitize
+for lang in en es pt
+do
+  python3 -IBS pbx/locale/check.py --language "$lang" --nds "$NDS_PREFIX" --sanitize || exit 1
+done
 ```
 
-The optional screen directory must be new and outside the checkout. It receives synthetic PNGs at 160 × 128 in `en`, `es` and `pt`. The sanitizer option requires an ASan/UBSan-capable host compiler. These checks need neither a firmware image nor a connected device.
+Add `--screens /new/private/directory` to one command to export its 160 × 128 PNGs. Each palette has its own directory. The tests cover 125 states across four palettes, two clipping grids with guard words, 643 navigation events, clock previews, cancellation, CC104, scene and EXP regressions and the original B Home. English matches all 500 B reference frames. [Measurements](measurements.json) pin the host frame streams, cross-linked sections and private container identities.
 
-`check.py` applies [native.patch](native.patch) to copies of five PBx files in a temporary directory. It stages the SDK through the existing pinned procedure, compiles the new renderer and button handlers, and checks [measurements.json](measurements.json). The original files, stock package and B pins stay intact. To return to B, use the original B checkout or its normal build entry point. This process has no persistent device changes to undo.
+## Compose a private image
 
-## Text and fonts
+Use an authorized GP-50 1.1.0 input and the exact retained or locally built [B](../README.md). B's SHA-256 is `a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323`. Building B from scratch also requires the private original artwork. The assembler accepts only B with that digest. It does not fetch inputs. Keep all firmware, artwork and generated files outside this checkout.
 
-[The dictionary](strings.json) holds 54 labels in three languages. [pack.py](pack.py) checks widths, Unicode normalization and the supported alphabet. It rejects unrepresentable text before compiling. Of 162 entries, 145 are distinct. A shared suffix pool takes 1,666 bytes instead of 1,904 bytes of separate one-byte strings. Three 16-bit offsets per key take 324 bytes. Eight new 5 × 7 cells (`¿ Á Ã Ç Í Ó ê ñ`) take 72 bytes of read-only mask data. Each small glyph advances six pixels. The large type, technical labels and existing PBx masks retain the B pixels. Generated tables only exist in the temporary build.
+```sh
+python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
+  --language es --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
+  --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0D-ES.bin"
+```
 
-## Measured target layout
+Omit `--output` to validate in memory. Output must be a new file. The command runs the host checks, links B and the requested variant, checks addresses, static frames and read-only sections, then verifies input identity, the stock and B round trips, header and region CRCs, region destinations and sizes, permitted byte spans, candidate readback and inverse reconstruction of B. C/G/F must match B exactly. English changes only the suffix byte in the decoded application. No device or network service is needed.
 
-These are uncompressed, linked byte ranges. The last address is exclusive. The holes belong to distinct addresses.
+## Bounds and recovery
 
-| Region | B bytes | Candidate bytes | Candidate span | Available after linking |
-| --- | ---: | ---: | --- | ---: |
-| SAVE UI and handlers | 4,876 | 4,712 | `1718dc–172b44` | shared with next row |
-| Icons and text pool | 0 | 2,220 | `172b44–1733f0` | 10,512 to `175d00` |
-| Display | 9,096 | 8,652 | `1a4c44–1a6e10` | 464 before lower mask, 62 after |
-| Control | 5,832 | 5,632 | `1a7b14–1a9114` | 492 |
-| Routes | 426 | 426 | `19e072–19e21c` | 50 to linker guard |
-| MIDI | 116 | 116 | `19def0–19df64` | 26 |
-| Display adapter | 252 | 252 | `1717e0–1718dc` | fixed |
+| Section | EN used / free | ES used / free | PT used / free |
+| --- | ---: | ---: | ---: |
+| Display up to the lower mask | 9,096 / 20 | 8,980 / 136 | 8,960 / 156 |
+| Control | 5,832 / 292 | 5,840 / 284 | 5,840 / 284 |
+| Saving | 4,876 / 12,568 | 4,916 / 12,528 | 4,916 / 12,528 |
 
-The application tail extends by **2,056 bytes**, leaving 10,512 of B's 12,568. The display and control spans shrink by 444 and 200 bytes respectively. These are internal gaps elsewhere. B's nominal 2,056-byte display remainder includes the 1,974-byte mask at `1a6fe0–1a7796`. Usable B gaps there were only 20 and 62 bytes. The new script enforces the lower mask boundary and checks the other three reservations as well. Read-only tables reuse existing holes. No writable section was added. The previously qualified component arena still has four spare bytes. No compressed size is claimed.
+All entries are bytes. The lower mask occupies 1,974 bytes from `0x1a6fe0`, followed by a separate 62-byte gap. The display figures use the first contiguous boundary. ES and PT place read-only strings and 36 or 45 bytes of additional accents in a verified internal display gap. The linker keeps all four original mask holes clear. The executable adds no writable section. The UI stays at 160 bytes with all 68 static frame sizes preserved.
 
-## Verification and boundaries
+The separate private instruction tests exercised the packed callbacks, boot adapters and LCD against the host, using synthetic drivers and RAM-backed storage. The largest modeled call path is 424/512 bytes, excluding interrupts and unmodeled operating-system and indirect calls. The public check command alone verifies static frames and pinned code identities. Hardware timing, audio, physical persistence and updater acceptance remain unverified for C/D/E.
 
-The host checks cover 466 routed input events, all nine language pairs, live versus highlighted selection, EXIT, stale or busy input, clock isolation, navigation, deletion guard, preset transitions, scene and CC104 flows, rollback, EXP and 256 record bit flips. They compare 125 views per language and 125 invalid-locale cases across two clipping grids with guards. Against B, 116 of 119 common English views are pixel-identical. The three changes show the additional language row. Home is identical in every language.
-
-The public target check compares 72 static function frames, all fixed callback addresses and section digests. Two internal calls relocate with their callees (`y_transfer → w_transfer` and `y_home → clock_commit`). There is no undefined symbol or new writable allocation. MIDI, routes and the adapter retain their B digests.
-
-A separate private instruction-level replay used the authenticated B image in memory. It compared all 500 synthetic views with C output (6,500 transfers, 10,240,000 pixels). In a separate scanner/FIFO test, 12 selector and Settings frames matched. All five clock values survived language changes with no configuration writes. An explicit clock change still enabled K2. Tap and the existing MIDI tempo path also ran in the model. That replay requires the private reference and simulation tools and is outside the source-only command.
-
-| Mapped component stack | B | Candidate |
-| --- | ---: | ---: |
-| Panel | 416 | 416 |
-| LCD | 352 | 352 |
-| MIDI | 424 | 424 |
-| SAVE | 408 | 408 |
-| Register | 16 | 16 |
-
-The longest bounded path leaves 88 of 512 bytes. The instruction audit includes known calls and the existing clock notification route. OS internals, unmodeled indirect calls, interrupt stacks and physical high-water measurements remain outside this bound.
-
-No localized update container was built or installed. Physical LCD appearance, timing, audio, boot, long-term operation and hardware acceptance remain untested. The [existing licensing terms](../README.md#licensing) apply. No Valeton image, extracted material, preset, artwork or precompiled object is included.
+Keep a separate verified B file, official stock file and preset backup for recovery. The inverse test reconstructs B in memory. Physical recovery requires an independently authorized installation and is outside these scripts. Do not distribute vendor firmware or derived containers. See [Peppercorn licensing](../../LICENSING.md).
