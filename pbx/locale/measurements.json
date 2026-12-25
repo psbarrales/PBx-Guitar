@@ -1,0 +1,76 @@
+{
+  "dictionary": {
+    "choices": 162,
+    "extras": [
+      "¿",
+      "Á",
+      "Ã",
+      "Ç",
+      "Í",
+      "Ó",
+      "ê",
+      "ñ"
+    ],
+    "glyphs": 72,
+    "labels": 54,
+    "offsets": 324,
+    "pool": 1666,
+    "raw": 1904,
+    "unique": 145
+  },
+  "pixels": {
+    "en": "5bd985db6c4354eac8c8ad5077cd3cdb882143925fb489b03fbb8976baad1df5",
+    "es": "a462053d239a93c0595448fbdfe9d7503e55ea836af16c88f231360c84133b9d",
+    "pt": "2938538f750c86044f8f035fb792463a6b0986caca7fdcfd1944bf1918a5c532"
+  },
+  "target": {
+    "allocated_extra_ram": 0,
+    "control": {
+      "bytes": 5632,
+      "end": "0x1a9114",
+      "room": 492,
+      "sha256": "781da790e33d2417757a9b5b8b8b907eac177c9b422d43dbfc67bac36bbbbfca",
+      "start": "0x1a7b14"
+    },
+    "display": {
+      "after_mask": 62,
+      "bytes": 8652,
+      "end": "0x1a6e10",
+      "room": 464,
+      "sha256": "4f5a7ee1ce30c18967db8470c6d05afe9e8dbdec164e8310a3e09302d02f05ac",
+      "start": "0x1a4c44"
+    },
+    "frames": 72,
+    "locale": {
+      "bytes": 2220,
+      "end": "0x1733f0",
+      "room": 10512,
+      "sha256": "0c829fcdba3a16427c9affab31484fa38d9aef73b3206a29f6447d57b50a4110",
+      "start": "0x172b44"
+    },
+    "midi": {
+      "bytes": 116,
+      "end": "0x19df64",
+      "room": 26,
+      "sha256": "62460d0a9a947fadbc7730b87fd0c0dd3c595869620b2f362218522fc85ead1d",
+      "start": "0x19def0"
+    },
+    "routes": {
+      "bytes": 426,
+      "end": "0x19e21c",
+      "room": 50,
+      "sha256": "72194354a55f2d1238e8cb73d44a150784406153de872246b639b90f08d03bb1",
+      "start": "0x19e072"
+    },
+    "saving": {
+      "bytes": 4712,
+      "end": "0x172b44",
+      "sha256": "1262f95fa872f30c45c586f7ac3d15e53dcdb79812858db2259315792d047136",
+      "start": "0x1718dc"
+    },
+    "wire": {
+      "bytes": 252,
+      "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
+    }
+  }
+}
