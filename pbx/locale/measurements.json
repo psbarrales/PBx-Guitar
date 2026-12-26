@@ -2,13 +2,13 @@
   "en": {
     "dictionary": {
       "language": "en",
-      "labels": 49,
+      "labels": 50,
       "glyphs": [],
       "mask_bytes": 0
     },
     "pixels": {
       "views": 516,
-      "rgb565_stream": "658289bb82c035f1be48793bca3450dc83a38bfe6658efd564a74471c9bf40a4",
+      "rgb565_stream": "e01fc2dac6b1a115e442d684be513b8fc41798251ed62f2d790a33d3fdde845a",
       "reference": "1a10e77a76beb63642acc5bf2b42594846ad1bc432f8f1b810d07e40e205304b"
     },
     "target": {
@@ -16,7 +16,7 @@
         "start": "0x1a7b14",
         "end": "0x1a91dc",
         "bytes": 5832,
-        "sha256": "c721a191e954f80bb6a825d15a9b763702212766838d3311d46b61514b6a8e93",
+        "sha256": "55b0da4b08ad4b922b9b52c090ca155a4cdfea2a14cb96edc87a9fd752c1e2e5",
         "room": 292
       },
       "display": {
@@ -43,22 +43,28 @@
       },
       "saving": {
         "start": "0x1718dc",
-        "end": "0x172e08",
-        "bytes": 5420,
-        "sha256": "b6785ebd6d749f905ea203d3f71e7b612a42155d8761e3459f56986cc5b8a767",
-        "room": 12024
+        "end": "0x173c94",
+        "bytes": 9144,
+        "sha256": "5dd83f7dc2daa2d321ce15bbb9ac21bd3457a251cea8d83e6f80b5f3e4b1e678",
+        "room": 8300
       },
       "wire": {
         "bytes": 252,
         "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
       },
-      "frames": 70,
-      "allocated_extra_ram": 0
+      "frames": 97,
+      "allocated_extra_ram": 0,
+      "dispatch": {
+        "40": 1521350,
+        "44": 1521302,
+        "48": 1521076,
+        "56": 1521210
+      }
     },
     "image": {
-      "bytes": 1516331,
-      "sha256": "a4b55c355faa16e4e65c888007aac535c7e3cb62236f94f2937ad635a2d16521",
-      "version": "P1.1.0e",
+      "bytes": 1519488,
+      "sha256": "6949d5b1042d5e557de999d13c88d1f56c9312a46f7a83f65ed74fe5490f10f7",
+      "version": "D1.1.0E",
       "regions": {
         "c": [
           57344,
@@ -73,20 +79,20 @@
           "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
         ],
         "b": [
-          1453576,
-          "7c8a58b407d134747d0acf617356c3690de82441fb228b7a3e4df4ebe218e8fd"
+          1457300,
+          "ef7f2e8a18cb865fa9472fa308a1c533ff0e52e1aff15305d92d1965bff526e8"
         ],
         "e": [
           184320,
-          "bfb10654c6e89cd22e83cfe6d7666b8d20574fe2863b60b0b6575354843af38f"
+          "1d9168584ea31bf92512a05b04eb39b1b9c0aab16baf8996a795d1ea777f886b"
         ]
       },
       "differences": {
         "c": 0,
         "g": 0,
         "f": 0,
-        "b": 932,
-        "e": 3751
+        "b": 6428,
+        "e": 4676
       },
       "reverse": "a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323"
     }
@@ -94,7 +100,7 @@
   "es": {
     "dictionary": {
       "language": "es",
-      "labels": 49,
+      "labels": 50,
       "glyphs": [
         "¿",
         "Á",
@@ -105,7 +111,7 @@
     },
     "pixels": {
       "views": 516,
-      "rgb565_stream": "e27d4120dde3ec4b3a9da4ab6f1b95d25efe8527689b1e3d07dee32580836dd3",
+      "rgb565_stream": "18874e690adcae7cfffd2f09028866e0af276b38b8ff6ccb7871a47c08b44493",
       "reference": "1a10e77a76beb63642acc5bf2b42594846ad1bc432f8f1b810d07e40e205304b"
     },
     "target": {
@@ -113,7 +119,7 @@
         "start": "0x1a7b14",
         "end": "0x1a91e4",
         "bytes": 5840,
-        "sha256": "294a03dcde8d0a5b295fc2ce4028807edd4484e87fa62e43a7bd41884b9b865f",
+        "sha256": "a7d42122ccafb360f12250c261d1bbdddbf395754bea8a41d139da4122b2ee5d",
         "room": 284
       },
       "display": {
@@ -140,22 +146,28 @@
       },
       "saving": {
         "start": "0x1718dc",
-        "end": "0x172e30",
-        "bytes": 5460,
-        "sha256": "ce070d2f1c1545676766bb58ad87b333ead7df61978eb4fad2edc3b4d07c5ff5",
-        "room": 11984
+        "end": "0x173cbc",
+        "bytes": 9184,
+        "sha256": "1bfab376c53ac2d8cd10e5cda7be9ae78e4d4149e818c91e90078b5f3552e3b8",
+        "room": 8260
       },
       "wire": {
         "bytes": 252,
         "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
       },
-      "frames": 70,
-      "allocated_extra_ram": 0
+      "frames": 97,
+      "allocated_extra_ram": 0,
+      "dispatch": {
+        "40": 1521350,
+        "44": 1521302,
+        "48": 1521076,
+        "56": 1521210
+      }
     },
     "image": {
-      "bytes": 1516299,
-      "sha256": "a5c1283f9f4061ff12e4289150520a15a24e5c33b910dfed3a55fd3827d0b18c",
-      "version": "P1.1.0s",
+      "bytes": 1519688,
+      "sha256": "c8c8a1d38d34531723fae0d879028c821a7782bfe1a97ee4ef60afdfb4be1789",
+      "version": "D1.1.0S",
       "regions": {
         "c": [
           57344,
@@ -170,20 +182,20 @@
           "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
         ],
         "b": [
-          1453616,
-          "03d3ee1012196c0797cd05d9739cdc96831229c718222334e73798af91a10e30"
+          1457340,
+          "8a98e026f02e1da9b4bde8e20ca215bc0678c8adf191e97a557de7364fec26b3"
         ],
         "e": [
           184320,
-          "b87d0438595b63344afa48190defd45896182386ea09a99a38898d0317820766"
+          "817a9113987fa8a908e5197d00cd9a6c5573cc6f7c9c4e35b9ab6afde61fbcf9"
         ]
       },
       "differences": {
         "c": 0,
         "g": 0,
         "f": 0,
-        "b": 973,
-        "e": 5878
+        "b": 6469,
+        "e": 6800
       },
       "reverse": "a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323"
     }
@@ -191,7 +203,7 @@
   "pt": {
     "dictionary": {
       "language": "pt",
-      "labels": 49,
+      "labels": 50,
       "glyphs": [
         "Á",
         "Ã",
@@ -203,7 +215,7 @@
     },
     "pixels": {
       "views": 516,
-      "rgb565_stream": "629485255fcb4c122a1aeafed486eeaac219e90534bd3467d74e15d46ac1ce20",
+      "rgb565_stream": "a188be0b0802cbf868d01f83320e0425d60882f77108c0fcc1b6c0f8b402d949",
       "reference": "1a10e77a76beb63642acc5bf2b42594846ad1bc432f8f1b810d07e40e205304b"
     },
     "target": {
@@ -211,7 +223,7 @@
         "start": "0x1a7b14",
         "end": "0x1a91e4",
         "bytes": 5840,
-        "sha256": "70617c1d6d8b48f3d77ee0010897de918ae610f2e4e72fefdc89aa4ad70c47ab",
+        "sha256": "da9860a838b826b7d66db7f4f19054cc75dfa65ed2b093e98126061a4d5d7bd0",
         "room": 284
       },
       "display": {
@@ -238,22 +250,28 @@
       },
       "saving": {
         "start": "0x1718dc",
-        "end": "0x172e30",
-        "bytes": 5460,
-        "sha256": "ed656cc81521fe86ab2279e07fd4e5663c30ce20f5c302f24febe05f1b6469ff",
-        "room": 11984
+        "end": "0x173cbc",
+        "bytes": 9184,
+        "sha256": "fe06a838c1c34c5d5707a7c223cfaa0d3553127f2e1c0785d5de2e8174976cfd",
+        "room": 8260
       },
       "wire": {
         "bytes": 252,
         "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
       },
-      "frames": 70,
-      "allocated_extra_ram": 0
+      "frames": 97,
+      "allocated_extra_ram": 0,
+      "dispatch": {
+        "40": 1521350,
+        "44": 1521302,
+        "48": 1521076,
+        "56": 1521210
+      }
     },
     "image": {
-      "bytes": 1516258,
-      "sha256": "45e5b0515ec0c7e1ea57ae5d85c5b70271daa5ed45daf521845ed2e35ed818ba",
-      "version": "P1.1.0p",
+      "bytes": 1519676,
+      "sha256": "411528aca892d062dad40eb5136408a327a80995213f5047faf68d09af1ad2dc",
+      "version": "D1.1.0P",
       "regions": {
         "c": [
           57344,
@@ -268,20 +286,20 @@
           "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
         ],
         "b": [
-          1453616,
-          "45677c00f0fbb904727c4f2e260f7c3e8fb44f786fe3d34feb98b6ef8df97f3a"
+          1457340,
+          "dd3cad0a13fe86b344aa7b31de3c7c4c7552825b6dff0b5c108ef0615dbf9e2e"
         ],
         "e": [
           184320,
-          "a610e4d705e7167b9e2e92b5dbdc03182e9d1c8a661d0b6cf7b8b911dad9c462"
+          "ba3e4fd06b6bbf18955988a51472f017435e1f25da235e1a49d6f0d31be85734"
         ]
       },
       "differences": {
         "c": 0,
         "g": 0,
         "f": 0,
-        "b": 973,
-        "e": 5901
+        "b": 6469,
+        "e": 6823
       },
       "reverse": "a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323"
     }

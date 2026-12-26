@@ -39,11 +39,15 @@ def compile_text(tree, language):
             raise ValueError("unsafe translation accepted " + k)
     subprocess.run(["git", "apply", "--whitespace=error-all", HERE / "live.patch"],
                    cwd=src, check=True)
+    subprocess.run(["git", "apply", "--whitespace=error-all", HERE / "dly/engine.patch"],
+                   cwd=src, check=True)
+    for name in ("delay.c", "delay.h"):
+        shutil.copy(HERE / "dly" / name, src / name)
     report = pack.localize(src, language, fonts)
     modified = {f.relative_to(src).as_posix() for f in src.rglob("*") if f.is_file()
                 and (not (PBX / "native" / f.relative_to(src)).exists()
                      or f.read_bytes() != (PBX / "native" / f.relative_to(src)).read_bytes())}
-    allowed = {"clock.ld", "control.c", "route.c", "lcd.c"}
+    allowed = {"clock.ld", "control.c", "route.c", "lcd.c", "command.c", "migration.c", "store.c", "delay.c", "delay.h", "flow.h", "screen.c"}
     if language != "en":
         allowed.update(["lcd.c", "screen.c", "accents.h"])
     require(modified == allowed, "unexpected source difference")
@@ -100,7 +104,8 @@ def host(build, tree, cc, screens, sanitize, language):
     print("B baseline regression", flush=True)
     test("behavior", PBX / "native", PBX / "tests/behavior.c", PBX / "native/control.c", *logic[1:])
     print("Live K1 candidate", flush=True)
-    test("navigation", src, HERE / "navigation.c", src / "route.c", src / "command.c", *logic)
+    from dly.lab import exercise
+    exercise(build, tree, src, test, HERE)
     fonts.host_data(build / "masks.c")
 
     def draw(native):
@@ -115,7 +120,10 @@ def host(build, tree, cc, screens, sanitize, language):
     reference, base = draw(PBX / "native")
     data, frames = draw(src)
     if language == "en":
-        require(all(a[k]==b[k] for a,b in zip(base,frames) for k in a if not k.startswith("badge-")), "English changed outside badges")
+        for a,b in zip(base,frames):
+            changed = {k for k in a if a[k]!=b[k] and not k.startswith("badge-")}
+            require(changed == {"locked-02","refused-02","uncertain-02"},
+                    "unexpected English change " + repr(changed))
     for tone, (a, b) in enumerate(zip(base, frames)):
         require(a.keys() == b.keys() and not any(k.startswith("language-") for k in b), "view list")
         require(all(a[k] == b[k] for k in ("home-00", "home-01")), "technical Home changed")
@@ -159,7 +167,7 @@ def target(root, build, tree, nds, baseline, language):
                                        cwd=build, text=True, timeout=100)
 
     modules = ("midi", "command", "store", "dialog", "screen", "route", "lcd", "control",
-               "migration")
+               "migration", "delay")
     for m in modules:
         source = src / (m + ".c")
         tool("gcc", *PINS["flags"], *includes(tree, src, build), "-c", source, "-o", m + ".o")
@@ -176,11 +184,12 @@ def target(root, build, tree, nds, baseline, language):
         return {name: int(addr, 16) for addr, name in re.findall(pattern, symbols, re.M)}
 
     before, after = globals_in(old), globals_in(nm)
-    require(all(after.get(k) == v for k, v in before.items()), "unexpected callback movement")
+    private = {'w_apply': 1514786, 'z_cache': 1518942, 'z_abort': 1740634, 'z_commit': 1740682, 'z_matches': 1740708}
+    require(all(after.get(k) == private.get(k, v) for k, v in before.items()), "unexpected callback movement")
     expected = set() if language == "en" else {"pbx_accents"}
-    require(after.keys() - before.keys() == expected, "unexpected export")
+    require(after.keys() - before.keys() == expected | set(['dl_action', 'dl_change', 'dl_decode', 'dl_encode', 'dl_event', 'dl_get', 'dl_legacy', 'dl_parameter', 'dl_post', 'dl_recall', 'dl_save', 'dl_seed', 'dl_set', 'dl_stage', 'dl_verify']), "unexpected export")
     absolute = r"^([0-9a-f]+) A (\S+)$"
-    require(set(re.findall(absolute, old, re.M)) == set(re.findall(absolute, nm, re.M)),
+    require(set(re.findall(absolute, old, re.M)) | set([('001b1246', 'pbx_scenes_event'), ('001b1464', 'pbx_scenes_set'), ('001b153a', 'pbx_scenes_get'), ('001b1a98', 'gp50_block_set_enabled'), ('001b1afe', 'gp50_block_select'), ('001b1c5e', 'gp50_param_set')]) == set(re.findall(absolute, nm, re.M)),
             "changed addresses or bindings")
 
     # One static frame per function. Compare every common entry with B.
@@ -192,6 +201,13 @@ def target(root, build, tree, nds, baseline, language):
             require(kind == "static" and name not in usage, "unbounded or duplicated frame")
             usage[name] = int(size)
     frames = dict(PINS["frames"], stomp_badges=48, stomp_snapshot=64)
+    frames.pop("w_request")  # zero-frame assembly dispatcher
+    frames.update({'typed': 0, 'same': 0, 'valid': 0, 'safe': 24, 'set_ok': 40, 'identity': 32, 'id_ok': 0, 'observe': 40, 'stable': 24, 'preview': 24, 'prepare': 48, 'swap': 64, 'conclude': 48, 'change_to': 24, 'dl_encode': 64, 'dl_decode': 72, 'dl_post': 32, 'dl_seed': 32, 'dl_verify': 32, 'dl_event': 32, 'dl_save': 32, 'dl_set': 24, 'dl_get': 24, 'dl_change': 88, 'dl_stage': 32, 'dl_recall': 32, 'dl_action': 32, 'dl_legacy': 40})
+    dis = tool("objdump","-d","home.elf")
+    for func, ops in {"w_request": ["beqz","lbi","bnec","beqc","j","j","j"],
+                      "dl_parameter": ["fmtsr","fui2s","j"]}.items():
+        asm = dis.split("<"+func+">:\n")[1].split("\n\n")[0]
+        require([l.split("\t")[2] for l in asm.splitlines()]==ops, func)
     require(usage == frames, "frame signature changed")
 
     report = {}
@@ -250,6 +266,9 @@ def target(root, build, tree, nds, baseline, language):
         spec = report[key]
         print(key, spec["start"], spec["end"], spec["bytes"], "bytes,", spec["room"], "free")
     print("PASS B pins, monolingual NDS32 link, callback addresses, mask holes and static frames")
+    sections["dispatch"] = {i:after["dl_"+name] for i,name in
+                            [(40,"get"), (44,"set"), (48,"event"), (56,"save")]}
+    report["dispatch"] = {str(k):v for k,v in sections["dispatch"].items()}
     return report, sections
 
 

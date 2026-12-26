@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from common import PINS, ROOT, TARGET, TARGET_SIZE, check, regions_match, require, sha, stock_file
 import fonts
 
-VERSIONS = {"en": "P1.1.0e", "es": "P1.1.0s", "pt": "P1.1.0p"}
+VERSIONS = {"en": "D1.1.0E", "es": "D1.1.0S", "pt": "D1.1.0P"}
 VERSION_OFFSET = 0x140f34 - 0x10000
 LAYOUT = [("c", 0x200000), ("g", 0x240000), ("f", 0x280000), ("b", 0), ("e", 0x190000)]
 
@@ -75,6 +75,12 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
         k, i = ("b", a-0x10000) if a < 0x190000 else ("e", a-0x190000)
         check(original[k][i:i+m["size"]], m["sha256"], name)
 
+    old["dispatch"] = {40:0x1b153a,44:0x1b1464,48:0x1b1246,56:0x1b1324}
+    new["dispatch"] = sections["dispatch"]
+    require(new["dispatch"].keys()==old["dispatch"].keys() and
+            all(0x1718dc <= a < 0x1718dc+len(new["saving"]) and not a%2
+                for a in new["dispatch"].values()), "scene callbacks")
+
     def change(inputs, left, right, before, after):
         b, e = bytearray(inputs["b"]), bytearray(inputs["e"])
         require(bytes(b[start:]) == left["saving"] and b[VERSION_OFFSET:VERSION_OFFSET+8] == before,
@@ -86,6 +92,18 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
             n = max(len(left[k]), len(right[k]))
             require(bytes(e[i:i+n]) == left[k].ljust(n, b"\xff"), "occupied " + k)
             e[i:i+n] = right[k].ljust(n, b"\xff")
+        # pfw_take identifies the feature by its event function address.
+        # Keep the original register, instructions, lookup and owner gate.
+        def identity(address):
+            return ((0x46300000 | (address >> 12)).to_bytes(4, "big") +
+                    (0x58318000 | (address & 4095)).to_bytes(4, "big"))
+        i = 0x19e040 - 0x190000
+        require(e[i:i+8]==identity(left["dispatch"][48]), "scene identity")
+        e[i:i+8] = identity(right["dispatch"][48])
+        for off, target in left["dispatch"].items():
+            i = 0x1b5464 + off - 0x190000
+            require(e[i:i+4]==target.to_bytes(4, "little"), "unexpected PBx feature pointer")
+            e[i:i+4] = right["dispatch"][off].to_bytes(4, "little")
         return dict(inputs, b=bytes(b), e=bytes(e))
 
     next_label = version.encode("ascii") + b"\0"

@@ -39,7 +39,7 @@ def one(source, old, new):
 def read_labels(labels=None):
     if labels is None:
         labels = json.loads((HERE / "strings.json").read_text(encoding="utf-8"))
-    if len(labels) != 49 or labels["CURRENT"][0] != labels["ACTIVE"][0]:
+    if len(labels) != 50 or labels["CURRENT"][0] != labels["ACTIVE"][0]:
         raise ValueError("dictionary schema")
     for key, row in labels.items():
         if not re.fullmatch("[A-Z][A-Z_0-9]*", key) or len(row) != 3 or not row[0].isascii():
