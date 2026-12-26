@@ -37,11 +37,13 @@ def compile_text(tree, language):
             pass
         else:
             raise ValueError("unsafe translation accepted " + k)
+    subprocess.run(["git", "apply", "--whitespace=error-all", HERE / "live.patch"],
+                   cwd=src, check=True)
     report = pack.localize(src, language, fonts)
     modified = {f.relative_to(src).as_posix() for f in src.rglob("*") if f.is_file()
                 and (not (PBX / "native" / f.relative_to(src)).exists()
                      or f.read_bytes() != (PBX / "native" / f.relative_to(src)).read_bytes())}
-    allowed = {"clock.ld"}
+    allowed = {"clock.ld", "control.c", "route.c", "lcd.c"}
     if language != "en":
         allowed.update(["lcd.c", "screen.c", "accents.h"])
     require(modified == allowed, "unexpected source difference")
@@ -51,7 +53,7 @@ def compile_text(tree, language):
 def includes(tree, src, build):
     comp = tree / "sdk" / stage.COMPONENTS
     return ["-I", comp, "-I", tree / "pbx/features/pbx_scenes", "-I", comp / "platform",
-            "-I", src, "-I", HERE, "-I", build]
+            "-I", src, "-I", HERE, "-I", ROOT / "sdk/sdk/footswitch_ab", "-I", build]
 
 
 def png(pixels):
@@ -94,7 +96,10 @@ def host(build, tree, cc, screens, sanitize, language):
 
     logic = [src / "control.c", scene / "pbx_scenes_main.c", scene / "pbx_scenes_format.c",
              scene / "pbx_scenes_midi.c"]
-    test("behavior", src, PBX / "tests/behavior.c", *logic)
+    # Retain B's direct preview tests on B, then exercise the new dispatcher end to end.
+    print("B baseline regression", flush=True)
+    test("behavior", PBX / "native", PBX / "tests/behavior.c", PBX / "native/control.c", *logic[1:])
+    print("Live K1 candidate", flush=True)
     test("navigation", src, HERE / "navigation.c", src / "route.c", src / "command.c", *logic)
     fonts.host_data(build / "masks.c")
 
@@ -103,27 +108,47 @@ def host(build, tree, cc, screens, sanitize, language):
                    native / "lcd.c", native / "screen.c", native / "display.c", build / "masks.c",
                    binary=True)
         data = io.BytesIO(raw)
-        tones = [visual(data, 125) for _ in range(4)]
+        tones = [visual(data, 129) for _ in range(4)]
         require(not data.read(), "unexpected view")
         return raw, tones
 
     reference, base = draw(PBX / "native")
     data, frames = draw(src)
     if language == "en":
-        require(reference == data, "English differs from B")
+        require(all(a[k]==b[k] for a,b in zip(base,frames) for k in a if not k.startswith("badge-")), "English changed outside badges")
     for tone, (a, b) in enumerate(zip(base, frames)):
         require(a.keys() == b.keys() and not any(k.startswith("language-") for k in b), "view list")
         require(all(a[k] == b[k] for k in ("home-00", "home-01")), "technical Home changed")
         if language != "en":
             require(all(a[k] != b[k] for k in ("menu-00", "settings-03", "clock-06", "replace-02")),
                     "missing translation")
+        # Physical coordinates are independent of clipping. Only pixels in
+        # expected corner rectangles can change, including the bottom row.
+        for idx, marks in enumerate([[(0,2)], [(0,2),(8,1)], [(0,3),(8,1)],
+                                     [(i,3) for i in range(10)]]):
+            oracle = bytearray(b["home-00"])
+            for tile, flags in marks:
+                x = [4,37,69,102,134][tile if tile<5 else 9-tile] + 14
+                y = 38 if tile<5 else 68
+                for switch, rows in [(1, [2,6,2,2,7]), (2, [7,1,7,4,7])]:
+                    if not flags & switch:
+                        continue
+                    left = x - (9 if flags==3 and switch==1 else 0)
+                    for j in range(9):
+                        for i in range(9):
+                            mark = 2<=j<=6 and 3<=i<=5 and (rows[j-2] & (1<<(5-i)))
+                            ink = i in (0,8) or j in (0,8) or mark
+                            colour = 0x07090b if ink else (0x55e2ff if switch==1 else 0xffd56b)
+                            v = (colour>>8)&0xf800 | (colour>>5)&0x7e0 | (colour>>3)&31
+                            struct.pack_into(">H",oracle,2*((y+j)*160+left+i),v)
+            require(oracle==b[f"badge-{idx:02d}"], "incorrect Stomp badge or adjacent pixel")
         if screens:
             folder = screens / str(tone)
             folder.mkdir(mode=0o700, parents=True, exist_ok=False)
             for key, pixels in b.items():
                 (folder / (key + ".png")).write_bytes(png(pixels))
-    print("PASS 125 views x 4 palettes, two clip grids, Home preserved")
-    return dict(views=500, rgb565_stream=sha(data), reference=sha(reference))
+    print("PASS 129 views x 4 palettes, two clip grids, Home preserved")
+    return dict(views=516, rgb565_stream=sha(data), reference=sha(reference))
 
 
 def target(root, build, tree, nds, baseline, language):
@@ -166,7 +191,7 @@ def target(root, build, tree, nds, baseline, language):
             name = loc.split(":")[-1]
             require(kind == "static" and name not in usage, "unbounded or duplicated frame")
             usage[name] = int(size)
-    frames = dict(PINS["frames"])
+    frames = dict(PINS["frames"], stomp_badges=48, stomp_snapshot=64)
     require(usage == frames, "frame signature changed")
 
     report = {}
@@ -189,7 +214,7 @@ def target(root, build, tree, nds, baseline, language):
         tool("objcopy", "-O", "binary", "-j", name, "home.elf", region + ".text")
         section = (build / (region + ".text")).read_bytes()
         require(len(section) == size, "size " + name)
-        if language == "en" or region in ("midi", "routes"):
+        if region in ("midi", "routes"):
             require(section == baseline[region], "unexpected section difference in " + region)
         sections[region] = section
         report[region] = dict(start=hex(start), end=hex(start+size), bytes=size,

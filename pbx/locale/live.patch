@@ -1,0 +1,212 @@
+--- a/control.c
++++ b/control.c
+@@ -32,6 +32,7 @@
+     return ready && u && u->valid && !u->global && !u->external &&
+            window==3 && u->number==gp50_preset_number();
+ }
++#include "stomp.h"
+ static void pn_path(gp50_pbx_ui *u, const uint8_t order[10]) {
+     PbxPath *p = &u->path; p->n = 0; p->on = 0;
+     for (uint32_t j=0; j<10; ++j) {
+@@ -67,7 +68,7 @@
+     uint8_t previous=u->active;
+     u->active = (s->opaque_n || s->recovery) ? P_NO : s->active;
+     u->slots = (uint8_t)(s->bank.flags & 7u); u->bindings = s->bank.count;
+-    /* A real CC104 change supersedes the preview. A rejected command
++    /* A confirmed change from either K1 or CC104 updates the selector. A rejected command
+      * cannot promote an empty, CPU-refused or unconfirmed scene. */
+     if (u->page!=P_HOME && u->page!=P_CONFIRM && previous!=u->active)
+         u->scene=u->active<3?u->active:0;
+@@ -97,6 +98,7 @@
+                          ((s->bank.flags & PBX_AUTO) ? P_AUTO : 0u) |
+                          ((s->bank.flags & PBX_PVOL) ? P_PVOL : 0u));
+     pn_path(u,raw);
++    if (u->page==P_HOME) stomp_snapshot(u);
+     u->valid=1;
+     return pn_digest(u)!=stamp;
+ }
+@@ -120,7 +122,9 @@
+ static __attribute__((B_SECTION(".clock_input") noinline))
+ uint32_t clock_input(gp50_pbx_ui *u, const PbxState *s, uint32_t word, int32_t move) {
+     unsigned clock=u->page==P_CLOCK;
+-    unsigned last=clock?4u:1u+deletable(u);
++    /* Forward selection of a delete row belongs to pbxf_input. Allow
++     * stepping back from it after the active scene label is restored. */
++    unsigned last=clock?4u:1u+(u->selection==2);
+     if (word==P_BACK) {
+         pn_page(u,clock?P_OPTIONS:P_TOOLS,1);
+         return 1;
+@@ -151,6 +155,6 @@
+ /* Called only from the short-PARA transaction after receive has returned.
+  * Keep the gate until the stock service and its readback have finished. */
+-__attribute__((B_SECTION(".clock_input") noinline))
++__attribute__((B_SECTION(".clock_commit") noinline))
+ void clock_commit(gp50_pbx_ui *u) {
+     if (u->page!=P_CLOCK || !u->valid || u->external || u->global) return;
+     unsigned target=u->selection;
+@@ -171,11 +175,11 @@
+ static void back(gp50_pbx_ui *u) {
+     switch (u->page) {
+-        case P_CONFIRM: case P_PERF: pn_page(u,P_OPTIONS,0); break;
++        case P_CONFIRM: case P_PERF: u->scene=u->active<3?u->active:0; pn_page(u,P_OPTIONS,0); break;
+         default: pbxf_exit(u); break;
+     }
+ }
+ void pbxf_complete(gp50_pbx_ui *u,PbxState *s,uint32_t code) {
+-    pn_page(u,u->action==OP_CLEAR?P_OPTIONS:P_TOOLS,0);
++    if (u->action==OP_CLEAR) { u->scene=u->active;pn_page(u,P_OPTIONS,0); }
+     unsigned fail=pn_result(code);
+     if (fail) pbxf_message(u,fail);
+     u->oldgen=s->generation; u->pending=0;
+@@ -183,15 +187,35 @@
+ uint32_t pbxf_input(gp50_pbx_ui *u,PbxState *s,uint32_t word,int32_t move) {
+     if (!u || !s || !u->valid || u->global || u->external || u->page==P_HOME ||
+         !pbx_scenes_ready(s) || u->number!=s->owner) return 0;
++    /* Only Settings has a separate deletion target. Scroll over the
++     * inactive slots in order, using the existing labelled delete row. */
++    if (u->page==P_OPTIONS) {
++        if (word==P_TURN && move && u->selection && u->active<3) {
++            if (move>0) {
++                unsigned i=u->selection==1?1:u->scene+1u;
++                for (;i<3;++i) if (i!=u->active && (u->slots&(1u<<i))) {
++                    u->scene=i;u->selection=2;return 1;
++                }
++                return 1;
++            }
++            if (u->selection==2 && u->scene==2 && u->active!=1 && (u->slots&2)) {
++                u->scene=1;return 1;
++            }
++        }
++        if (word==P_BACK || word==P_TURN) u->scene=u->active<3?u->active:0;
++    }
+     if (u->page==P_OPTIONS || u->page==P_CLOCK) {
+         return clock_input(u,s,word,move);
+     }
+     if (word==P_BACK) { back(u); return 1; }
+     if (u->page==P_TOOLS && word==P_K1 && move && u->active<3 && !s->recovery && !s->opaque_n) {
++        /* Do not change the highlight until pbxf_sync reads back success. */
++        unsigned i=s->active+(move>0?1u:-1u);
++        if (i>=3) return 1;
+         u->message=0;
+-        if (move>0 && u->scene<2) ++u->scene;
+-        if (move<0 && u->scene) --u->scene;
+-        return 1;
++        unsigned exists=(s->bank.flags>>i)&1u;
++        u->action=exists?OP_LOAD:OP_CAPTURE;
++        return P_REQUEST | (exists?PBX_RECALL:PBX_CAPTURE) | (i<<8);
+     }
+     if (word==P_TURN && move && u->page==P_TOOLS) {
+         u->selection^=1; u->message=0;
+@@ -200,13 +224,7 @@
+     u->message=0;
+     if (u->page==P_TOOLS) {
+         if (u->selection) { pn_page(u,P_OPTIONS,0);return 1; }
+-        unsigned i=u->scene;
+-        if (i>=3 || s->opaque_n || s->recovery || s->active>=3) {
+-            pbxf_message(u,PX_BAD);return 1;
+-        }
+-        unsigned exists=(s->bank.flags>>i)&1u;
+-        u->action=exists?OP_LOAD:OP_CAPTURE;
+-        return P_REQUEST | (exists?PBX_RECALL:PBX_CAPTURE) | (i<<8);
++        return 1; /* EDIT CHAIN is forwarded by receive. */
+     }
+     if (u->page==P_CONFIRM) {
+         if (u->lock!=s->generation || s->opaque_n || s->recovery || !deletable(u) || u->action!=OP_CLEAR) {
+--- a/route.c
++++ b/route.c
+@@ -172,8 +172,7 @@
+         u->scene=u->active<3?u->active:0;
+         present(u,1);return 1;
+     }
+-    if (u->page==P_TOOLS && !u->selection && word==P_OK &&
+-        (u->active==u->scene || u->active>2)) {
++    if (u->page==P_TOOLS && !u->selection && word==P_OK) {
+         /* A quarantined preset must not trap the original editor. */
+         pbxf_exit(u);u->painted=0;wf_release(WF);
+         return 0; /* exactly one original call to 0x21628 */
+@@ -183,22 +182,26 @@
+     if (u->page==P_HOME) u->panel=root;
+     /* Check the originating message here, before entering w_request.
+      * This keeps the event registers off the deep scene stack. */
+-    if ((used&P_REQUEST) && word!=P_OK) { pbxf_message(u,PX_INVALID);return 2; }
++    if ((used&P_REQUEST) && word!=P_OK &&
++        !(word==P_K1 && u->page==P_TOOLS)) { pbxf_message(u,PX_INVALID);return 2; }
+     return (used&P_REQUEST)?used:2;
+ }
+ /* The two non-overlapping paths return to the same feature gate.
+  * Finish runs only after the deepest scene frames have returned. */
++#ifndef W_HOST
++__attribute__((noipa))
++#endif
+ static NOINLINE uint32_t finish(uint32_t rc) {
+     gp50_pbx_ui *u=YUI;
+     PbxState *s=ws();
+     if (rc!=UINT32_MAX) {
+-        if (!rc && u->page==P_TOOLS && u->scene<3 &&
+-            s->active==u->scene && !s->opaque_n && !s->recovery && pbx_scenes_ready(s)) {
+-            /* Deliver this single SHORT to the editor after readback. */
+-            pbxf_exit(u);u->painted=0;wf_release(WF);
+-            return 0;
++        /* Scene commands already verify hardware readback. Always consume
++         * the knob event, including failures. Never enter the editor here. */
++        if (u->page==P_TOOLS) {
++            if (!rc && (s->active>=3 || s->opaque_n || s->recovery || !pbx_scenes_ready(s)))
++                rc=PBX_VERIFY;
++            u->scene=s->active<3?s->active:0;
+         }
+-        if (!rc && u->page==P_TOOLS) rc=PBX_VERIFY;
+         pbxf_complete(u,s,rc);
+     }
+     pbxf_sync(u,s);
+--- a/lcd.c
++++ b/lcd.c
+@@ -126,6 +126,7 @@
+ static int pf_left(int n, int k) {
+     return n == 1 ? 69 : n == 6 ? 1+27*k : 4+(130*k+(n-1)/2)/(n-1);
+ }
++#include "badges.h"
+ static void pf_tile(PbxRect *c, const gp50_pbx_ui *u, int i, int x, int y) {
+     const PbxPath *p = &u->path;
+     if (i<0 || i>=P_MAX || i>=p->n) return;
+@@ -236,7 +237,7 @@
+         pf_text(c,edge/2,21,pf_number(n,u->number,1),ICE,CENTRE);
+         pf_text(c,edge+4,17,u->name,ICE,LARGE);
+     }
+-    if (c->b > 33 && c->t < 104) pf_chain(c,u);
++    if (c->b > 33 && c->t < 104) { pf_chain(c,u); stomp_badges(c,u); }
+     if (c->b > 104) pf_footer(c,u);
+ }
+ static const char *pf_notice(unsigned msg) {
+--- a/clock.ld
++++ b/clock.ld
+@@ -85,6 +85,8 @@
+         screen.o(.text.band)
+         . = 0x172642 - 0x1718dc;
+         screen.o(.text .text.*)
++        control.o(.text.stomp_snapshot*)
++        lcd.o(.text.stomp_badges*)
+         __saving_code = .;
+         command.o(.rodata .rodata.*)
+         store.o(.rodata .rodata.*)
+@@ -115,9 +117,12 @@
+         control.o(.text.pn_* .text.back .text.pbxf_sync)
+         . = 0x1a7da0 - 0x1a7b14;
+         control.o(.clock_input)
++        . = 0x1a7ec4 - 0x1a7b14;
++        control.o(.clock_commit)
+         lcd.o(.clock_draw)
+         . = 0x1a8158 - 0x1a7b14;
+         control.o(.text.pbxf_message .text.pbxf_exit .text.pbxf_complete)
++        . = 0x1a81e6 - 0x1a7b14;
+         store.o(.text.w_finish .text.z_guard)
+         . = 0x1a83d8 - 0x1a7b14;
+         route.o(.text.y_strip_owner)
+@@ -128,6 +133,8 @@
+         control.o(.text.pbxf_slot_allowed .text.pbxf_input)
+         control.o(.text.deletable*)
+         . = 0x1a8876 - 0x1a7b14;
++        route.o(.text.pending .text.receive .text.finish)
++        . = 0x1a8b00 - 0x1a7b14;
+         route.o(.text .text.*)
+         . = 0x1a8d3a - 0x1a7b14;
+         migration.o(.text .text.*)

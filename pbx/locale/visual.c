@@ -55,6 +55,14 @@ static void render(unsigned tone) {
     *v=(WPrompt){0};
     u->theme=tone;
     capture("home",0);
+    /* Keep the original 500 reference frames. Exercise assigned PRE
+     * while bypassed, a lower row, both footswitches, and all tiles. */
+    u->path.tag[0]|=32; capture("badge",0);
+    u->path.tag[8]|=16; capture("badge",1);
+    u->path.tag[0]|=16; capture("badge",2);
+    for (unsigned j=0;j<10;j++) u->path.tag[j]|=48;
+    capture("badge",3);
+    for (unsigned j=0;j<10;j++) u->path.tag[j]&=15;
     u->page=P_TOOLS; u->active=u->scene=2;
     capture("menu",0);
     u->page=P_HOME;

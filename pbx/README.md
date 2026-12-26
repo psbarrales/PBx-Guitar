@@ -2,13 +2,13 @@
 
 This is the source for PBx Guitar **Z1.1.0B**, an unofficial modification for the GP-50 running the 1.1.0 firmware family. It is a fork of [Peppercorn](https://github.com/sfranjou/Peppercorn/tree/0c04c3022db8a2157018f8323309b58c40b2d6fd) by Sebastian Franjou. That precise commit is the parent of this port. The original tree, tools, installer and notices are retained. Peppercorn's hosted installer builds Peppercorn. It does not build PBx.
 
-## Language variants (P1.1.0E, P1.1.0S and P1.1.0P)
+## Language variants (P1.1.0e, P1.1.0s and P1.1.0p)
 
-The B build below is the common, known physical baseline. For a fixed-language alternative, use the [language build and verification guide](locale/README.md). It explains how to compile English (`en`, P1.1.0E), Spanish (`es`, P1.1.0S), or Portuguese (`pt`, P1.1.0P) with the same source. No per-language branches or on-device selector are required. PBx's own menus are localized; original Valeton menus are unchanged. All three variants passed offline validation; physical tests are pending.
+The B build below is the common, known physical baseline. For a fixed-language alternative, use the [language build and verification guide](locale/README.md). It explains how to compile English (`en`, P1.1.0e), Spanish (`es`, P1.1.0s), or Portuguese (`pt`, P1.1.0p) with the same source. No per-language branches or on-device selector are required. PBx's own menus are localized. Original Valeton menus are unchanged. All three variants passed offline validation; physical tests are pending.
 
 ## Operation and evidence
 
-- Press PARA on Home. Turn the left knob to preview BASE, SC1 or SC2. EDIT CHAIN opens the original editor for that scene. A new slot starts as a working copy. Short PARA and hold-to-reorder belong to the editor. There is one AMP and one CAB. The port adds no DSP instances or parallel routes.
+- Press PARA on Home. In the lowercase language builds the left knob applies BASE, SC1 or SC2 immediately. EXIT keeps that scene on Home. In the original B build the knob previews a scene until you enter the editor. EDIT CHAIN opens the original editor for that scene. A new slot starts as a working copy. Short PARA and hold-to-reorder belong to the editor. There is one AMP and one CAB. The port adds no DSP instances or parallel routes.
 - Use SAVE for the stock name and preset number, then select the scene with PARA and press SAVE. EXIT cancels. WHOLE PRESET replaces the destination. Saving to **another preset number replaces that entire destination**, including its previous scene set. Back up both slots beforehand. A staging acknowledgement is not a physical readback.
 - CC104 values 0, 1 and 2 recall BASE, SC1 and SC2 respectively. Recall targets existing scenes and does not save. The compatible changes include managed bypass states, supported parameters and patch volume. Master, global No CAB, expression assignments and the original MIDI input configuration remain stock. A live EXP value is protected. A transition that would toggle the EXP-controlled block is refused.
 - A scene record has 176 bytes for the entire three-scene set, with at most 42 parameter bindings. Actual capacity depends on the encoded models, ranges and differences. Synchronized times, unsupported slots and incompatible model changes cannot be freely captured. SAVE may refuse a conflict or full record. This is not three copies of an arbitrary complete patch.
@@ -61,7 +61,7 @@ The maintainer verification on Apple Silicon used 15 previously compiled and inp
 
 Preserve the original firmware, a known working firmware version, and verified independent backups of presets and global settings. Before any manual installation, check the model and power supply. Follow Valeton's official GP-50 and Suite instructions, including the documented Restore procedure if normal update mode fails. To revert, use a trusted compatible official image and restore your backups if necessary. Stock firmware may ignore or discard PBx scene data. Reverting Git changes has no effect on the pedal.
 
-Future changes should start from the current source on `main`. Review any upstream update in isolation. Addresses, service contracts, toolchain output and memory limits are specific to this base. Changing a digest is not a compatibility test.
+Future changes should start from the current source. Review any upstream update in isolation. Addresses, service contracts, toolchain output and memory limits are specific to this base. Changing a digest is not a compatibility test.
 
 ## Licensing
 

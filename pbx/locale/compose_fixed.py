@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from common import PINS, ROOT, TARGET, TARGET_SIZE, check, regions_match, require, sha, stock_file
 import fonts
 
-VERSIONS = {"en": "P1.1.0E", "es": "P1.1.0S", "pt": "P1.1.0P"}
+VERSIONS = {"en": "P1.1.0e", "es": "P1.1.0s", "pt": "P1.1.0p"}
 VERSION_OFFSET = 0x140f34 - 0x10000
 LAYOUT = [("c", 0x200000), ("g", 0x240000), ("f", 0x280000), ("b", 0), ("e", 0x190000)]
 
@@ -102,8 +102,7 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
     regions = {k: [len(v), sha(v)] for k, v in read.items()}
     delta = {k: sum(x != y for x, y in zip(original[k], v)) + abs(len(v) - len(original[k]))
              for k, v in read.items()}
-    if language == "en":
-        require(delta == dict(b=2, c=0, g=0, e=0, f=0), "English differs beyond version")
+    require(delta["b"] > 2 and delta["e"] > 0, "missing live UI sections")
     report = dict(bytes=len(result), sha256=sha(result), version=version, regions=regions,
                   differences=delta, reverse=sha(b_image))
     return result, report

@@ -4,6 +4,14 @@
 #include "behavior.c"
 #undef main
 #include "flow.h"
+#include "host.h"
+volatile uint8_t test_mode, test_assign[8];
+volatile uint32_t test_owner;
+volatile gp50_fs_ab_state test_fs;
+static unsigned guarded, dirty, stores;
+void wf_enter(void) { assert(!guarded); guarded=1; }
+void wf_leave(void) { assert(guarded); guarded=0; }
+uint32_t wf_store(uint32_t n,uint8_t *body) { (void)n;(void)body;++stores;return 0; }
 
 static gp50_features_ram ram;
 gp50_features_ram *const gp50_features_ram_block=&ram;
@@ -25,8 +33,8 @@ void wf_release(const gp50_feature_entry *p) { assert(p==WF && held==1);--held; 
 uint32_t wf_window(void) { return window; }
 uint32_t wf_above(uint32_t panel) { return panel==21; }
 void wf_dirty(void) { ++redraws; }
-void wf_modified(uint32_t value) { (void)value;assert(0); }
-uint32_t pbxf_dirty(void) { return 0; }
+void wf_modified(uint32_t value) { dirty=value; }
+uint32_t pbxf_dirty(void) { return dirty; }
 uint32_t pbxf_read_order(uint8_t order[10]) {
     for(unsigned i=0;i<10;i++) order[i]=(uint8_t)i;
     return 1;
@@ -64,6 +72,25 @@ static void close_settings(void) {
     back();assert(ui->page==P_TOOLS && ui->selection==1);
     back();assert(ui->page==P_HOME);
 }
+static unsigned tags(unsigned block) {
+    for (unsigned j=0;j<ui->path.n;++j)
+        if ((ui->path.tag[j]&15u)==block) return ui->path.tag[j]>>4;
+    assert(0);return 0;
+}
+static void live(unsigned i) {
+    assert(ui->page==P_TOOLS && ui->active==i && ui->scene==i && state.active==i && !stores);
+}
+static void home_scene(unsigned i) {
+    assert(ui->page==P_HOME && state.active==i && ui->active==i && !stores);
+}
+static void sound(unsigned i) {
+    static const unsigned expected[][7]={
+        {4,45,32,68,19,250,22},{132,53,54,68,27,380,22},{128,63,77,73,39,590,44}
+    };
+    const unsigned *p=expected[i];
+    assert(mask==p[0] && volume==p[1] && param[GP50_DST][0]==p[2] && param[GP50_DST][2]==p[3]);
+    for(unsigned n=0;n<3;++n) assert(param[GP50_DLY][n]==p[4+n]);
+}
 int main(void) {
     WF->ctx=ctx;load_record(NULL,0);
     source=1;tick();
@@ -97,22 +124,58 @@ int main(void) {
     open_settings();turn(1);press();turn(-1);press();
     assert(writes==1 && source==0 && ui->page==P_OPTIONS);
     close_settings();
-    press();key(P_K1,1);key(P_K1,1);key(P_K2,-1);key(P_K3,-1);
-    assert(ui->scene==2 && state.active==0);
-    assert(!event(GP50_SCREEN_HOME,P_OK,0) && state.active==2);
-    tick();press();key(P_K1,-1);key(P_K1,-1);turn(1);press();
-    turn(1);turn(1);turn(1);assert(ui->selection==1);
-    close_settings();
-    assert(pbx_scenes_cc(&ctx,104,0)==PBX_CC_APPLIED);
-    tick();assert(ui->active==0);
-    press();key(P_K1,1);key(P_K1,1);turn(1);press();
-    turn(1);turn(1);turn(1);assert(ui->selection==2);
-    press();assert(ui->page==P_CONFIRM);
-    back();close_settings();assert(state.bank.flags&4u);
-    assert(writes==1 && source==0 && forwards);
-    memset(&ram,0,sizeof ram);tick();
-    assert(ui->page==P_HOME && ui->valid && writes==1);
-    assert(events>=466);
-    printf("PASS %u routed buttons, %u redraws, 25 clock previews, Settings bounds, cancel, editor, CC104, protected BASE, deletion guard and RAM reset\n",events,redraws);
+    /* Stomp numbering follows the block ID, even for an off block. */
+    test_owner=slot;test_fs.owner=slot;
+    test_assign[0]=(1<<GP50_DST)|(1<<GP50_DLY);
+    test_assign[4]=(1<<GP50_DLY);
+    tick();assert(tags(GP50_DLY)==0);
+    test_mode=1;tick();
+    assert(tags(GP50_DLY)==3 && tags(GP50_DST)==1 && !guarded);
+    test_fs.blocked_mask=1;tick();assert(tags(GP50_DLY)==2 && !tags(GP50_DST));
+    test_fs.blocked_mask=0;
+    test_fs.binding[1]=(gp50_fs_ab_binding){.valid=1,.group=GP50_DST,.model=models[GP50_DST]};
+    tick();assert(tags(GP50_DLY)==1 && tags(GP50_DST)==3);
+    ++test_fs.binding[1].model;tick();assert(tags(GP50_DLY)==1 && tags(GP50_DST)==1);
+    test_mode=0;tick();assert(!tags(GP50_DLY) && !tags(GP50_DST));
+    test_mode=1;test_fs.binding[1].valid=0;test_assign[4]=0;test_assign[0]=0;
+    tick();assert(!tags(GP50_DLY));test_mode=0;
+
+    /* Empty scenes become working copies immediately. */
+    press();key(P_K1,1);live(1);key(P_K1,1);live(2);
+    key(P_K1,1);key(P_K2,-1);key(P_K3,-1);live(2);
+    assert((state.bank.flags&7)==7);back();home_scene(2);
+    press();key(P_K1,-1);live(1);key(P_K1,-1);live(0);back();home_scene(0);
+    assert(command(PBX_CAPTURE,0)==PBX_OK);
+    mask=(1u<<GP50_DST)|(1u<<GP50_DLY);volume=53;
+    param[GP50_DST][0]=54;param[GP50_DLY][0]=27;param[GP50_DLY][1]=380;
+    assert(command(PBX_CAPTURE,1)==PBX_OK);
+    mask=1u<<GP50_DLY;volume=63;
+    param[GP50_DST][0]=77;param[GP50_DST][2]=73;
+    param[GP50_DLY][0]=39;param[GP50_DLY][1]=590;param[GP50_DLY][2]=44;
+    assert(command(PBX_CAPTURE,2)==PBX_OK && state.bank.count==5);
+    assert(pbx_scenes_cc(&ctx,104,0)==PBX_CC_APPLIED);tick();
+    press();live(0);refusal=GP50_DLY;key(P_K1,1);live(0);
+    assert(ui->message==PX_CPU && mask==(1u<<GP50_DST) && volume==45);
+    refusal=100;busy=1;key(P_K1,1);busy=0;live(0);
+    key(P_K1,1);live(1);sound(1);back();home_scene(1);sound(1);
+    press();key(P_K1,77);live(2);sound(2);
+    key(P_K1,-1);live(1);sound(1);key(P_K1,-1);live(0);sound(0);
+    key(P_K1,-1);live(0);back();home_scene(0);
+    press();key(P_K1,1);live(1);sound(1);
+    unsigned calls=changes;
+    assert(!event(GP50_SCREEN_HOME,P_OK,0) && changes==calls);
+    tick();home_scene(1);
+    param[GP50_DST][0]=58;dirty=1;
+    press();key(P_K1,1);live(2);sound(2);key(P_K1,-1);live(1);
+    assert(param[GP50_DST][0]==58);dirty=0;
+    assert(pbx_scenes_cc(&ctx,104,0)==PBX_CC_APPLIED);tick();live(0);sound(0);
+    turn(1);press();turn(1);turn(1);assert(ui->selection==2 && ui->scene==1);
+    turn(1);assert(ui->scene==2);turn(-1);assert(ui->scene==1);
+    turn(-1);assert(ui->selection==1 && ui->scene==0);
+    turn(1);assert(ui->scene==1);press();assert(ui->page==P_CONFIRM);
+    back();close_settings();assert((state.bank.flags&7)==7);
+    assert(writes==1 && source==0 && forwards && !stores && !guarded);
+    memset(&ram,0,sizeof ram);tick();assert(ui->page==P_HOME && ui->valid && writes==1);
+    printf("PASS %u routed buttons, %u redraws, K1 immediate, EXIT, editor, dirty edits, rollback, CC104, Stomp, zero preset writes\n",events,redraws);
     return 0;
 }

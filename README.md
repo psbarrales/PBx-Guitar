@@ -2,15 +2,15 @@
 
 **[PBx source, tests, build requirements and recovery](pbx/README.md)** · **[Build in English, Spanish or Portuguese](pbx/locale/README.md)**
 
-This source-only fork contains PBx Guitar for the Valeton GP-50. It adds three scenes per preset, Home and editor integration, a scene-aware SAVE flow and clock-source selection. All language variants use the same source on `main`; choose one at build time, with no on-device language selector.
+This source-only fork contains PBx Guitar for the Valeton GP-50. It adds three scenes per preset, Home and editor integration, a scene-aware SAVE flow and clock-source selection. All language variants use the same source. Choose one at build time, with no on-device language selector.
 
 | PBx menu language | Build flag | Device version |
 | --- | --- | --- |
-| English | `--language en` | P1.1.0E |
-| Español | `--language es` | P1.1.0S |
-| Português | `--language pt` | P1.1.0P |
+| English | `--language en` | P1.1.0e |
+| Español | `--language es` | P1.1.0s |
+| Português | `--language pt` | P1.1.0p |
 
-The three variants are equivalent alternatives built from B. The original Valeton menus remain unchanged. Z1.1.0B has been tested on a physical GP-50. The P1.1.0 variants passed offline checks and still require physical verification. The original firmware and PBx logo are external inputs. No PBx firmware binary is distributed here.
+The lowercase variants include live K1 scene switching and numbered Stomp assignments on Home. Use the full filename and SHA-256 to distinguish these from earlier uppercase versions. The original Valeton menus remain unchanged. Z1.1.0B has been tested on a physical GP-50. The P1.1.0 variants passed offline checks and still require physical verification. The original firmware and PBx logo are external inputs. No PBx firmware binary is distributed here.
 
 The following is Sebastian Franjou's upstream Peppercorn README. Its hosted installer and releases are for Peppercorn. For PBx use the source instructions above.
 
