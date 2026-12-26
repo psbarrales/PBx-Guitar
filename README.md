@@ -24,7 +24,7 @@ A player reported smooth scene changes without an audible gap or click when the 
 
 ## Contributions
 
-Issues and pull requests are welcome. The issue tracker is currently disabled on this fork. For a proposed fix, open a [pull request targeting this fork](https://github.com/psbarrales/PBx-Guitar/pulls) with reproduction steps, build language and test results. Use synthetic presets and keep firmware files, extracted assets, personal backups and credentials out of submissions.
+[Issues](https://github.com/psbarrales/PBx-Guitar/issues) and [pull requests](https://github.com/psbarrales/PBx-Guitar/pulls) are welcome. For bug reports, include the firmware version, build language and steps to reproduce the problem. For proposed fixes, include your test results. Use synthetic presets and keep firmware files, extracted assets, personal backups and credentials out of submissions.
 
 PBx builds on [Peppercorn](https://github.com/sfranjou/Peppercorn) by Sebastian Franjou. The [MIT license](LICENSE) covers the original PBx code. The [licensing overview](LICENSING.md) describes upstream exceptions. Valeton firmware and material derived from it remain outside that grant.
 
