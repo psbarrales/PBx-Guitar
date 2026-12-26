@@ -40,12 +40,16 @@ static void capture(const char *title, unsigned index) {
                 else *pixel=guarded[i+1];
             }
         }
-        assert(v->sizes==(v->phase==W_PICK?15:0));
+        unsigned painted=v->phase==W_PICK;
+        assert(v->sizes==(painted?15:0));
     }
     printf("%s-%02u\n",title,index);
     assert(fwrite(full,1,sizeof full,stdout)==sizeof full);
 }
 
+#ifdef PBX_AUTO_SAVE
+#include "home_filter.h"
+#endif
 static void render(unsigned tone) {
     gp50_pbx_ui *u=&ram.pbx_ui;
     WPrompt *v=wp();
@@ -55,11 +59,24 @@ static void render(unsigned tone) {
     *v=(WPrompt){0};
     u->theme=tone;
     capture("home",0);
+    for(unsigned i=0;i<3;i++){
+        u->active=i;
+        u->detail[1]=3;
+        capture("nav",i);
+    }
+    u->active=u->detail[1]=0;
     /* Keep the original 500 reference frames. Exercise assigned PRE
      * while bypassed, a lower row, both footswitches, and all tiles. */
     u->path.tag[0]|=32; capture("badge",0);
     u->path.tag[8]|=16; capture("badge",1);
     u->path.tag[0]|=16; capture("badge",2);
+#ifdef PBX_AUTO_SAVE
+    PbxPath all=u->path;
+    capture("filter",0);home_filter(u);capture("filter",1);
+    u->path=all;u->path.on|=1u<<7;home_filter(u);capture("filter",2);
+    u->message=PX_ABSENT;capture("filter",3);u->message=0;
+    u->path=all;
+#endif
     for (unsigned j=0;j<10;j++) u->path.tag[j]|=48;
     capture("badge",3);
     for (unsigned j=0;j<10;j++) u->path.tag[j]&=15;

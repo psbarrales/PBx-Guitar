@@ -5,7 +5,7 @@
 #undef main
 #include "flow.h"
 #include "host.h"
-volatile uint8_t test_mode, test_assign[8];
+volatile uint8_t test_mode, test_tap, test_assign[8];
 volatile uint32_t test_owner;
 volatile gp50_fs_ab_state test_fs;
 static unsigned guarded, dirty, stores;
@@ -18,7 +18,7 @@ gp50_features_ram *const gp50_features_ram_block=&ram;
 gp50_feature_entry gp50_feature_table[10];
 static gp50_pbx_ui *const ui=&ram.pbx_ui;
 static unsigned window=3, held, redraws, forwards, events, busy;
-static uint8_t home[32]={[0x1c]=21};
+static uint8_t home[224]={[0x1c]=21};
 gp50_pbx_ui *x_host_ui(void) { return ui; }
 const gp50_feature_entry *x_take(void) {
     assert(!held);
@@ -62,6 +62,27 @@ static void key(unsigned word,int value) {
 static void press(void) { key(P_OK,0); }
 static void turn(int d) { key(P_TURN,d); }
 static void back(void) { key(P_BACK,0); }
+unsigned nav_home(unsigned,unsigned,uintptr_t,uintptr_t);
+static unsigned lamp[2],mode_writes,stock_acts,snapshots;
+void nav_snapshot(void){++snapshots;}
+void nav_previous(void){++stock_acts;}
+void nav_next(void){++stock_acts;}
+void nav_stomp(unsigned i){assert(i<2);++stock_acts;}
+void nav_set(unsigned m){assert(m<2);test_mode=m;++mode_writes;}
+void nav_tiles(uint8_t *ctx){assert(ctx==home && home[0xb1]==test_mode);}
+void nav_labels(uint8_t *ctx){assert(ctx==home);}
+void nav_lamp(unsigned i,unsigned rgb,unsigned n,unsigned period){
+    assert(i<2 && rgb==4 && !n && !period);
+    lamp[i]=rgb;
+}
+void nav_leds(void){lamp[0]=test_mode?5:3;lamp[1]=test_mode?6:3;}
+static void foot(unsigned code,unsigned i,unsigned expected){
+    uint32_t data[]={(code<<16)|(i<<8)|2,0};
+    assert(nav_home(0,data[0],(uintptr_t)home,(uintptr_t)data)==expected);
+    assert(!held && !stores);
+    if(code==3)home[0xda]=0; /* release housekeeping in 0x21cf4 */
+    tick();
+}
 static void open_settings(void) {
     assert(ui->page==P_HOME);press();
     assert(ui->page==P_TOOLS && !ui->selection);
@@ -75,7 +96,7 @@ static void close_settings(void) {
 static unsigned tags(unsigned block) {
     for (unsigned j=0;j<ui->path.n;++j)
         if ((ui->path.tag[j]&15u)==block) return ui->path.tag[j]>>4;
-    assert(0);return 0;
+    return 0;
 }
 static void live(unsigned i) {
     assert(ui->page==P_TOOLS && ui->active==i && ui->scene==i && state.active==i && !stores);
@@ -128,7 +149,7 @@ int main(void) {
     test_owner=slot;test_fs.owner=slot;
     test_assign[0]=(1<<GP50_DST)|(1<<GP50_DLY);
     test_assign[4]=(1<<GP50_DLY);
-    tick();assert(tags(GP50_DLY)==0);
+    tick();assert(tags(GP50_DLY)==3);
     test_mode=1;tick();
     assert(tags(GP50_DLY)==3 && tags(GP50_DST)==1 && !guarded);
     test_fs.blocked_mask=1;tick();assert(tags(GP50_DLY)==2 && !tags(GP50_DST));
@@ -136,10 +157,34 @@ int main(void) {
     test_fs.binding[1]=(gp50_fs_ab_binding){.valid=1,.group=GP50_DST,.model=models[GP50_DST]};
     tick();assert(tags(GP50_DLY)==1 && tags(GP50_DST)==3);
     ++test_fs.binding[1].model;tick();assert(tags(GP50_DLY)==1 && tags(GP50_DST)==1);
-    test_mode=0;tick();assert(!tags(GP50_DLY) && !tags(GP50_DST));
+    test_mode=0;tick();assert(tags(GP50_DLY)==1 && tags(GP50_DST)==1);
     test_mode=1;test_fs.binding[1].valid=0;test_assign[4]=0;test_assign[0]=0;
     tick();assert(!tags(GP50_DLY));test_mode=0;
 
+    /* Exercise every enable mask against both stomps in every mode. */
+    unsigned prior=mask;
+    for(unsigned mode=0;mode<3;mode++){
+        test_mode=mode==1;ui->detail[0]=mode==2;
+        for(mask=0;mask<1024;mask++){
+            unsigned a=mask%11,b=mask%13;
+            test_assign[0]=1u<<a;test_assign[1]=(1u<<a)>>8;
+            test_assign[4]=1u<<b;test_assign[5]=(1u<<b)>>8;
+            tick();
+            unsigned visible=0,lit=0;
+            for(unsigned j=0;j<ui->path.n;j++){
+                unsigned block=ui->path.tag[j]&15;
+                assert(block<10 && !(visible&(1u<<block)));
+                assert(tags(block)==((block==a)+2*(block==b)));
+                visible|=1u<<block;
+                if(ui->path.on&(1u<<j))lit|=1u<<block;
+            }
+            assert(lit==mask && visible==((mask|(1u<<a)|(1u<<b))&1023));
+            assert(!pbxf_sync(ui,&state));
+        }
+    }
+    test_assign[0]=test_assign[1]=test_assign[4]=test_assign[5]=0;
+    test_mode=0;ui->detail[0]=0;mask=prior;tick();
+    puts("PASS Home filter and stable redraw across 3072 masks and modes");
     /* Empty scenes become working copies immediately. */
     press();key(P_K1,1);live(1);key(P_K1,1);live(2);
     key(P_K1,1);key(P_K2,-1);key(P_K3,-1);live(2);
@@ -154,6 +199,24 @@ int main(void) {
     param[GP50_DLY][0]=39;param[GP50_DLY][1]=590;param[GP50_DLY][2]=44;
     assert(command(PBX_CAPTURE,2)==PBX_OK && state.bank.count==5);
     assert(pbx_scenes_cc(&ctx,104,0)==PBX_CC_APPLIED);tick();
+    ram.save_owner=slot+1;
+    foot(1,1,1);foot(4,1,1);assert(test_mode==1 && lamp[0]==5 && lamp[1]==6);
+    foot(1,1,1);foot(4,1,1);assert(!test_mode && lamp[0]==4 && lamp[1]==4);
+    assert(snapshots==2 && !stock_acts);
+    for(unsigned j=0;j<6;j++){
+        unsigned i=j<3;
+        foot(1,i,1);foot(3,i,0);
+        unsigned target=i?(j+1)%3:(5-j)%3;
+        home_scene(target);sound(target);
+    }
+    busy=1;foot(1,1,1);foot(3,1,0);busy=0;home_scene(0);
+    refusal=GP50_DLY;foot(1,1,1);foot(3,1,0);home_scene(0);sound(0);
+    refusal=100;foot(1,1,1);++ram.preset_loads;foot(3,1,0);++ram.preset_seen;
+    tick();home_scene(0);sound(0);
+    foot(1,1,1);foot(4,1,1);assert(!test_mode && lamp[0]==3 && lamp[1]==3);
+    assert(mode_writes==2 && !stock_acts && !stores);
+    test_tap=1;foot(1,1,0);foot(3,1,0);test_tap=0;
+    puts("PASS A/B ring, mode hold, epoch, Tap, CPU, busy and no preset writes");
     press();live(0);refusal=GP50_DLY;key(P_K1,1);live(0);
     assert(ui->message==PX_CPU && mask==(1u<<GP50_DST) && volume==45);
     refusal=100;busy=1;key(P_K1,1);busy=0;live(0);

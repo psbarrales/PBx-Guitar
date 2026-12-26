@@ -22,12 +22,13 @@ def exercise(d, tree, src, test, L):
     s = one(s, "static PbxState state;",
             "static union { PbxState first; unsigned char arena[1280]; } body;")
     s = one(s, "static float param[10][4]", "static float param[10][5]")
-    s = one(s, "GP50_DLY ? 4u", "GP50_DLY ? 5u")
-    s = one(s, "? 1000.f : p==3", "? (models[b]==0xb000001?4000.f:1000.f) : p>=3")
+    s = one(s, "GP50_DLY ? 4u", "GP50_DLY ? (models[b]==0xb000005?4u:5u)")
+    s = one(s, "? 1000.f : p==3", "? (models[b]==0xb000001?4000.f:models[b]==0xb000005?300.f:1000.f) : p>=3")
+    s=one(s,"*lo=b==GP50_DLY", "if(b==7 && models[b]!=0xb000005 && p==1 && param[b][3]==1){*lo=0;*hi=10;*step=1;return GP50_OK;} *lo=b==GP50_DLY")
     s=re.sub(r'\bstate\b','body.first',s)
     s=s.replace('static const gp50_ctx ctx = {&body.first, sizeof body.first};','static const gp50_ctx ctx = {body.arena, sizeof body};')
     s=s[:s.index('static void scenes(void)')]
-    s=s.replace('pbx_scenes_event(&ctx','dl_event(&ctx').replace('param[b][p]=v;', 'if(b==7 && reject_param){--reject_param;return GP50_REFUSED;} param[b][p]=v;')
+    s=s.replace('pbx_scenes_event(&ctx','dl_event(&ctx').replace('param[b][p]=v;', 'if(b==7 && reject_param){--reject_param;return GP50_REFUSED;} if(b==7 && models[b]!=0xb000005 && p==3 && param[b][p]!=v)param[b][1]=v?4:375; param[b][p]=v;')
     (d/'sim.h').write_text('#include "delay.h"\nstatic unsigned reject_param;\n'+s)
     (d/'nav.c').write_text((L/'navigation.c').read_text()+"""
 unsigned dl_assigned(void){assert(0);return 1;}

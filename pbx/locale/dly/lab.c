@@ -32,14 +32,19 @@ static void reboot(void){
  models[7]=disk.model;volume=disk.vol;mask=disk.m;memcpy(param,disk.params,sizeof param);
  ram.save_owner=slot+1;dirty=0;load_record(disk.record,disk.n);tick();assert(S.active<3);
 }
+static unsigned raw_guard;
 static unsigned save(unsigned idx){
  uint8_t w[100]={0},right[8]={0};w[28]=21;w[92]=slot;right[4]=1;
  window=5;wp()->phase=0;pbx_put16(wf_number,slot);ram.save_owner=slot+1;
  unsigned last=stores; w_save(w);assert(wp()->phase==W_PICK && wp()->choice==S.active);
  for(unsigned k=0;k<3 && wp()->choice!=idx;k++) w_turn(w,right);
  assert(wp()->choice==idx && stores==last);wp()->sizes=15;/* LCD paint acknowledgement only */
- w_save(w);window=3;assert(!held && !guarded);
- if(stores==last){assert(wp()->phase==W_REFUSED && (wp()->notice==WM_CONFLICT || wp()->notice==WM_DLY || wp()->notice==WM_REFUSED || wp()->notice==WM_FULL));return 0;}
+ if(raw_guard){
+  WUndo keep;wp()->phase=W_CHECK;
+  if(w_apply(w,&keep)){wf_original_handler(w);w_finish(&keep);}
+ }else w_save(w);
+ window=3;assert(!held && !guarded);
+ if(stores==last){if(!raw_guard){assert(wp()->phase==W_IDLE && wp()->notice==WM_TOAST);return 0;}assert(wp()->phase==W_REFUSED && (wp()->notice==WM_CONFLICT || wp()->notice==WM_DLY || wp()->notice==WM_REFUSED || wp()->notice==WM_FULL));return 0;}
  assert(stores==last+1 && wp()->phase==W_IDLE && idx==S.active);return 1;
 }
 static void init(int diff){
@@ -60,7 +65,7 @@ uint32_t gp50_block_select(uint32_t b,uint32_t id){
  assert(b==7 && (id>>24)==11);
  ++selects;
  if(deny_model){--deny_model;return GP50_REFUSED;}
- models[7]=id;param[7][0]=50;param[7][1]=375;param[7][2]=34;param[7][3]=0;param[7][4]=0;
+ models[7]=id;param[7][0]=50;param[7][1]=id==0xb000005?150:375;param[7][2]=34;param[7][3]=0;param[7][4]=0;
  return GP50_OK;
 }
 static void edit(unsigned model,unsigned time,unsigned mix,unsigned gain,unsigned level,unsigned bypass){
@@ -106,7 +111,7 @@ static void checks(void){
   binding=1;assert(!save(0));binding=0;
   exp_state.enabled=1;exp_state.block=7;assert(!save(0));exp_state.enabled=0;
   param[7][3]=1;assert(!save(0));param[7][3]=0;
-  unsigned id=models[7];models[7]=0xb000005;assert(!save(0));models[7]=id;
+  unsigned id=models[7];models[7]=0xb000006;assert(!save(0));models[7]=id;
   assert(attempts==count);
   stage_error=1;assert(!save(0));stage_error=0;
   assert(attempts==count+1 && !memcmp(&keep,&disk,sizeof disk));
@@ -169,7 +174,156 @@ static void stress(void){
  reboot();check_trio(2);
  puts("PASS 35 rows, 162/176, 1296 flips, 162 truncations, 162 short buffers, bad fields, opaque quarantine, wrong stock model");
 }
+static void recovery(void){
+ /* V2 never has to select the same model. Existing Sync and mappings
+  * must not block bypass, volume and gain edits on unprotected fields. */
+ init(0);param[7][3]=1;assert(save(1)==0); /* seed was unsynced */
+ disk.params[7][3]=1;reboot();binding=1;
+ exp_state=(gp50_expression){.enabled=1,.block=7,.param=2};
+ unsigned before=selects;
+ param[7][2]=62;param[7][0]=29;dirty=1;
+ assert(save(2) && disk.record[0]==2);
+ reboot();param[7][2]=78;
+ assert(!gp50_pbx_dispatch(0) && param[7][2]==78 && param[7][0]==19);
+ assert(!gp50_pbx_dispatch(2) && param[7][2]==78 && param[7][0]==29);
+ assert(selects==before && param[7][3]==1);
+ binding=0;exp_state.enabled=0;
+ for(unsigned k=0;k<3;k++){
+  init(1);edit(1,1350,41,77,66,1);
+  struct Preset old=disk;
+  if(k==1){stage_error=1;assert(!save(1));stage_error=0;}
+  unsigned n=attempts;
+  if(k==2){
+   deny_model=1;assert(gp50_pbx_dispatch(0));
+   assert(models[7]==0xb000001 && S.chain[7]==0xb000000 && S.seedtoken[7]);
+   assert(S.active==1 && dirty && !S.recovery && param[7][1]==1350);
+  }
+  press();key(P_K1,-1);back();check_trio(0);
+  assert(!gp50_pbx_dispatch(1));check_trio(1);
+  assert(attempts==n && !memcmp(&disk,&old,sizeof old));
+  assert(save(1) && disk.record[0]==3);reboot();check_trio(1);
+ }
+ /* A historical V3 with a common ID remains usable before SAVE even
+  * when mapped. Make a valid Analog BASE from the original 250 ms row. */
+ struct Preset separate=disk;
+ assert(disk.record[disk.n-17]==0 && disk.record[disk.n-12]==1);
+ disk.record[disk.n-17]=1;
+ pbx_put16(disk.record+disk.n-2,pbx_crc(disk.record,disk.n-2));
+ binding=1;before=selects;unsigned n=attempts;
+ reboot();assert(S.seedtoken[7] && !gp50_pbx_dispatch(0));
+ assert(param[7][1]==250 && models[7]==0xb000001);
+ assert(!gp50_pbx_dispatch(1));check_trio(1);
+ assert(attempts==n && selects==before);binding=0;
+ disk=separate;reboot();
+ /* Returning to a single common model preserves the other columns,
+  * including time, Trail, bypass and unrelated edits. */
+ edit(0,375,27,71,55,1);stage_error=1;
+ assert(!save(1));stage_error=0;
+ assert(S.chain[7]==0xb000001 && !S.seedtoken[7] && disk.record[0]==3);
+ assert(save(1) && disk.record[0]==2);reboot();
+ binding=1;before=selects;
+ assert(!gp50_pbx_dispatch(0));check_trio(0);
+ assert(!gp50_pbx_dispatch(1) && param[7][0]==27 && param[7][1]==375);
+ assert(param[7][2]==37 && param[7][4]==1 && param[2][0]==71 && volume==55 && mask==4);
+ assert(before==selects);binding=0;
+ /* No adoption of a draft which cannot be represented safely. */
+ init(1);edit(1,1350,41,77,66,1);binding=1;
+ before=attempts;
+ assert(!save(1) && wp()->notice==WM_DLY && gp50_pbx_dispatch(0));
+ assert(S.active==1 && dirty && models[7]==0xb000001 && attempts==before);
+ edit(0,250,30,77,66,1);assert(!gp50_pbx_dispatch(0));check_trio(0);
+ assert(attempts==before);binding=0;
+ puts("PASS V2 shared Sync/EXP, K1 and CC104 draft recovery, refusal, convergence and rollback");
+}
+/* The hardware reload boundary is stubbed here. The private image tests
+ * separately execute the NDS32 same-slot reload and real window dispatch. */
+static unsigned reloads;
+uint32_t wf_home(void){window=3;return 0;}
+uint32_t wf_escape(uint8_t *w){(void)w;window=3;return 0;}
+uint32_t wf_character(uint8_t *w,uint8_t *e){(void)w;(void)e;assert(0);return 0;}
+uint32_t wf_erase(uint8_t *w,uint8_t *e){(void)w;(void)e;assert(0);return 0;}
+void dl_reload_slot(unsigned id){
+ assert(id==slot && !held && !guarded && gate==1 && wp()->phase==W_IDLE);
+ ++reloads;reboot();
+}
+static void rescue_cases(void){
+ for(unsigned reason=1;reason<=DR_READ;++reason){
+  init(1);
+  if(reason==DR_SEED){disk.params[7][3]=1;reboot();}
+  struct Preset keep=disk;
+  unsigned n=attempts,r=reloads;
+  edit(1,1350,41,77,66,1);
+  if(reason<=DR_OWNER)binding=reason;
+  if(reason==DR_EXP)exp_state=(gp50_expression){.enabled=1,.block=7,.param=1};
+  if(reason==DR_TARGET)models[7]=0xb000009;
+  if(reason==DR_SOURCE)S.chain[7]=0xb000006;
+  if(reason==DR_ROWS)S.seedtoken[7]=0;
+  if(reason==DR_SYNC)param[7][3]=1;
+  if(reason==DR_READ)param[7][0]=110;
+  assert(!save(1) && reloads==r+1 && window==3);
+  assert(n==attempts && !memcmp(&disk,&keep,sizeof keep));
+  assert(S.active==1 && models[7]==keep.model && !dirty);
+  assert(!gp50_pbx_dispatch(0) && S.active==0 && attempts==n);
+  binding=0;exp_state.enabled=0;
+ }
+ init(1);edit(1,1350,41,77,66,1);
+ stage_error=1;unsigned r=reloads;assert(!save(1)&&reloads==r+1);stage_error=0;
+ assert(!gp50_pbx_dispatch(0));
+ for(unsigned base=0;base<2;base++)for(unsigned id=0;id<3;id++)for(unsigned n=0;n<11;n++){
+  init(1);
+  if(base){disk.params[7][3]=1;disk.params[7][1]=n;reboot();}
+  edit(id,base?322:n,41,77,66,1);param[7][3]=!base;
+  assert(save(1)&&disk.record[0]==4);reboot();
+  for(unsigned i=0;i<4;i++){
+   unsigned sc=i%2;
+   if(i<2)assert(!gp50_pbx_dispatch(sc));
+   else {press();key(P_K1,sc?1:-1);back();}
+   assert(S.active==sc && models[7]==0xb000000+(sc?id:0));
+   assert(param[7][3]==(sc?!base:base) && param[7][1]==(sc?(base?322:n):(base?n:250)));
+   assert(param[7][0]==(sc?41:19) && param[7][2]==(sc?51:22));
+  }
+  disk.record[0]=3;pbx_put16(disk.record+disk.n-2,pbx_crc(disk.record,disk.n-2));
+  assert(!dl_decode(&S.bank,disk.record,disk.n));
+ }
+ puts("PASS automatic refusal recovery, 66 V4 cold boots, 11 divisions, K1/CC104, V3 isolation");
+}
+/* Public service slots. Slapback exposes no Sync. V2 cannot express its
+ * Trail slot. Exercise real SAVE, re-open, and return in both directions. */
+static void slap_cases(void){
+ for(unsigned from=0;from<3;from++)for(unsigned to=0;to<3;to++)
+ for(unsigned tail=0;tail<2;tail++)for(unsigned end=0;end<2;end++){
+  init(0);
+  unsigned ids[]={0xb000005,0xb000002,0xb000002};
+  unsigned time[]={150,500,8};
+  disk.model=ids[from];disk.params[7][1]=time[from];
+  disk.params[7][3]=from?from==2:tail;disk.params[7][4]=from?tail:99;
+  reboot();
+  models[7]=ids[to];param[7][1]=time[to];param[7][3]=to?to==2:end;param[7][4]=to?end:99;
+  dirty=1;assert(save(1));
+  if((!from || !to) && (from!=to || tail!=end))assert(disk.record[0]==5);
+  reboot();
+  for(unsigned step=0;step<4;step++){
+   unsigned sc=step%2,model=sc?to:from;
+   if(step<2)assert(!gp50_pbx_dispatch(sc));
+   else {press();key(P_K1,sc?1:-1);back();}
+   assert(S.active==sc && models[7]==ids[model] && param[7][1]==time[model]);
+   assert(param[7][model?4:3]==(sc?end:tail));
+   if(model)assert(param[7][3]==(model==2));
+  }
+  if(disk.record[0]==5){
+   unsigned off=disk.n-17+(from?5:0);
+   disk.record[off+4]|=128;disk.record[off+2]=2;disk.record[off+3]=0;
+   pbx_put16(disk.record+disk.n-2,pbx_crc(disk.record,disk.n-2));
+   assert(!dl_decode(&S.bank,disk.record,disk.n));
+  }
+ }
+ puts("PASS Slapback / Tape free / Tape Sync, Trail both ways, 36 reboots, invalid Sync");
+}
 int main(void){
+ slap_cases();
+ rescue_cases();
+ raw_guard=1; /* Retain the original lower-level undo tests before automatic recovery. */
+ recovery();
  stress();
  checks();
  for(unsigned dest=1;dest<=2;++dest)for(unsigned div=0;div<2;++div){

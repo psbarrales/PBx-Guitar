@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from common import PINS, ROOT, TARGET, TARGET_SIZE, check, regions_match, require, sha, stock_file
 import fonts
 
-VERSIONS = {"en": "D1.1.0E", "es": "D1.1.0S", "pt": "D1.1.0P"}
+VERSIONS = {"en": "P1.1.0E", "es": "P1.1.0S", "pt": "P1.1.0P"}
 VERSION_OFFSET = 0x140f34 - 0x10000
 LAYOUT = [("c", 0x200000), ("g", 0x240000), ("f", 0x280000), ("b", 0), ("e", 0x190000)]
 
@@ -81,6 +81,10 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
             all(0x1718dc <= a < 0x1718dc+len(new["saving"]) and not a%2
                 for a in new["dispatch"].values()), "scene callbacks")
 
+    old["nav"], new["nav"] = 0x19e5d2, sections["nav"]
+    require(0x1718dc <= new["nav"] < 0x1718dc+len(new["saving"]) and
+            not new["nav"]%2, "Home callback")
+
     def change(inputs, left, right, before, after):
         b, e = bytearray(inputs["b"]), bytearray(inputs["e"])
         require(bytes(b[start:]) == left["saving"] and b[VERSION_OFFSET:VERSION_OFFSET+8] == before,
@@ -100,6 +104,11 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
         i = 0x19e040 - 0x190000
         require(e[i:i+8]==identity(left["dispatch"][48]), "scene identity")
         e[i:i+8] = identity(right["dispatch"][48])
+        from compose import branch
+        for addr in (0x1b60e8,0x1b6296,0x1b634a,0x1b636e,0x1b60c4):
+            i = addr - 0x190000
+            require(e[i:i+4]==branch(addr,left["nav"],link=True), "Home shim")
+            e[i:i+4]=branch(addr,right["nav"],link=True)
         for off, target in left["dispatch"].items():
             i = 0x1b5464 + off - 0x190000
             require(e[i:i+4]==target.to_bytes(4, "little"), "unexpected PBx feature pointer")

@@ -139,5 +139,23 @@ def localize(native, lang, fonts):
         text = one(text, "        lcd.o(.text.pf_*)", """        lcd.o(.text.pf_*)
         lcd.o(.rodata.messages.* .rodata.id.* .rodata.names.* .rodata.pbx_accents)""")
     text = one(text, "SIZEOF(.display)<=0x1a77d4", "SIZEOF(.display)<=0x1a6fe0")
+    route=native/"route.c"
+    route.write_text(route.read_text()+'\n#include "scene_nav.h"\n')
+    lcd.write_text(one(lcd.read_text(),
+        'if (c->b > 33 && c->t < 104) { pf_chain(c,u); stomp_badges(c,u); }',
+        'if (c->t < 104) { if(c->b > 33) pf_chain(c,u); stomp_badges(c,u); }'))
+    text = one(text, "SECTIONS {", '''nav_snapshot = 0x170de;
+nav_previous = 0x27ea2;
+nav_next = 0x27e76;
+nav_stomp = 0x47452;
+nav_set = 0x474ae;
+nav_tiles = 0x21d2e;
+nav_labels = 0x21680;
+nav_leds = 0x47526;
+nav_lamp = 0x484f6;
+SECTIONS {''')
+    text = one(text, "        __saving_code = .;", '''        route.o(.text.nav_*)
+        control.o(.text.stomp_yellow*)
+        __saving_code = .;''')
     script.write_text(text)
     return dict(language=lang, labels=len(labels), glyphs=extras, mask_bytes=9*len(extras))

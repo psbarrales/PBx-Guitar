@@ -6,21 +6,31 @@ This source-only fork contains PBx Guitar for the Valeton GP-50. It adds three s
 
 | PBx menu language | Build flag | Device version |
 | --- | --- | --- |
-| English | `--language en` | D1.1.0E |
-| Español | `--language es` | D1.1.0S |
-| Português | `--language pt` | D1.1.0P |
+| English | `--language en` | P1.1.0E |
+| Español | `--language es` | P1.1.0S |
+| Português | `--language pt` | P1.1.0P |
 
-## DLY V3 candidate
+**[Build and use · English, español, português](GUIDE.md)** · **[Changelog](CHANGELOG.md)**
 
-**Offline checks passed. Physical validation of DLY V3 is pending.** This fork distributes source only. Build instructions require your own authorized firmware and local PBx inputs.
+This is **PBx Base · Base-V5**. Earlier builds reused the same P labels. Compare the complete [SHA-256 digest](pbx/locale/README.md) before using a locally built file. Back up your presets first.
 
-From Home, press PARA and turn the left knob (K1) to switch immediately between BASE, SC1 and SC2. EXIT keeps the current sound. EDIT CHAIN opens the original editor. MIDI CC104 values 0, 1 and 2 recall existing scenes. In Stomp mode, numbered Home badges show the assigned switches even when an effect is bypassed.
+## Scene Nav
 
-A preset can now use Pure in BASE, Analog in SC1 and Tape in SC2. Ping Pong, Tube, Sweet Echo and Rev Echo are also supported. **Keep DLY Sync off.** DLY parameters assigned to EXP, a knob or a footswitch A/B pair prevent independent model switching. Other blocks share their model across scenes. Read the [DLY guide](pbx/locale/dly/README.md) before testing.
+In Home, hold B to cycle **Preset Nav → Stomp → Scene Nav → Preset Nav**. In Scene Nav both footswitches light yellow. Tap A for the previous existing scene or B for the next. The sequence wraps, skips empty slots and stays put if only one exists. The yellow marker among three dots follows BASE, SC1 and SC2. No preset change or SAVE is triggered. Use K1 in the PBx menu to create a scene.
+
+On Home, single-foot actions outside Tap now fire on release so a hold or chord cannot play a short action first. Tap still timestamps the press. Hold A for Tap. A+B still opens the tuner and holding A+B opens the looper. Leave Tap to use the three-mode cycle. The editor, other windows and their own foot controls remain stock.
+
+The native Global setting still stores Patch (0) or Stomp (1). Entering Scene Nav returns the native setting to Patch and adds a temporary Home mode in RAM. Holding B once more drops the overlay. Reboot returns to the last persisted native mode, normally Patch after entering Scene Nav. Switching to Stomp in Global cancels the overlay when Home observes it. Reselecting an unchanged Patch value cannot signal an exit. Existing A/B assignments remain intact.
+
+**Testing scope.** The owner confirmed on a GP-50 running H1 that two scenes in one preset could save different delay models. Each P build matched H1 after decompression except for its one-byte version prefix. P was verified offline, including two reproducible builds per language. Physical updater acceptance and audio behavior on P are unverified. This fork distributes PBx source only. Build instructions require your own authorized firmware and local PBx inputs.
+
+From Home, press PARA and turn the left knob (K1) to switch immediately between BASE, SC1 and SC2. EXIT keeps the current sound. EDIT CHAIN opens the original editor. MIDI CC104 recalls existing scenes with **0 = BASE, 1 = SC1, 2 = SC2**. Home shows enabled blocks and bypassed blocks assigned to either stomp. Numbered badges remain visible in every mode. Edit Chain keeps all blocks.
+
+A preset can now use Pure in BASE, Analog in SC1 and Tape in SC2. Ping Pong, Tube, Sweet Echo and Rev Echo are also supported. These models support independent Sync settings, divisions and free times. Slapback has free time only (20–300 ms), with independent Tail (Trail). A confirmed SAVE refusal can reload the saved source automatically and discard unsaved edits. DLY parameters assigned to EXP, a knob or a footswitch A/B pair prevent independent model switching. Other blocks share their model across scenes. Read the [DLY guide](pbx/locale/dly/README.md) before testing.
 
 A player reported smooth scene changes without an audible gap or click when the effect models stayed the same. Switching delay models can interrupt tails. Audio continuity across model changes still needs testing on a GP-50.
 
-**Back up presets before saving in V3.** Older builds cannot edit V3 scene records. Keep a separate pre-V3 backup for rollback.
+**Back up presets before saving in V3, V4 or V5.** U1 cannot edit V5 Slapback scenes. J1 cannot edit V4 or V5 records. K1 cannot edit V3 or V4. Keep a separate pre-V3 backup for rollback.
 
 ## Contributions
 

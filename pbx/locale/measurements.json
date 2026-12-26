@@ -7,24 +7,24 @@
       "mask_bytes": 0
     },
     "pixels": {
-      "views": 516,
-      "rgb565_stream": "e01fc2dac6b1a115e442d684be513b8fc41798251ed62f2d790a33d3fdde845a",
-      "reference": "1a10e77a76beb63642acc5bf2b42594846ad1bc432f8f1b810d07e40e205304b"
+      "views": 544,
+      "rgb565_stream": "024cc55c71cf58fe6b9035ace7e8d7ff636c2b06eee2cd899126e2248a9a4e39",
+      "reference": "ef38533bfb252fa73247eb264c68b16d2cb61172e29617a30b907aadebe93a18"
     },
     "target": {
       "control": {
         "start": "0x1a7b14",
         "end": "0x1a91dc",
         "bytes": 5832,
-        "sha256": "55b0da4b08ad4b922b9b52c090ca155a4cdfea2a14cb96edc87a9fd752c1e2e5",
+        "sha256": "d155e47481bd35f4f00957fd40397573c096ed76b6a62f2066c20eeb5696d546",
         "room": 292
       },
       "display": {
         "start": "0x1a4c44",
-        "end": "0x1a6fcc",
-        "bytes": 9096,
-        "sha256": "56863da38f5b9a319c82364800b156ed3b15c239c1cf1b83e107d7e738bcbfdd",
-        "room": 20,
+        "end": "0x1a6fd8",
+        "bytes": 9108,
+        "sha256": "0f79738e7cfd20e7312264034977c25be2755b212429a66b8ce270ef8eeaffb0",
+        "room": 8,
         "after_mask": 62
       },
       "midi": {
@@ -43,28 +43,29 @@
       },
       "saving": {
         "start": "0x1718dc",
-        "end": "0x173c94",
-        "bytes": 9144,
-        "sha256": "5dd83f7dc2daa2d321ce15bbb9ac21bd3457a251cea8d83e6f80b5f3e4b1e678",
-        "room": 8300
+        "end": "0x17493c",
+        "bytes": 12384,
+        "sha256": "fbdf96769ab6706ed610072fea303fb2c2323c549da2523c9e5a2ce3f9eedc15",
+        "room": 5060
       },
       "wire": {
         "bytes": 252,
         "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
       },
-      "frames": 97,
+      "frames": 112,
       "allocated_extra_ram": 0,
       "dispatch": {
-        "40": 1521350,
-        "44": 1521302,
-        "48": 1521076,
-        "56": 1521210
-      }
+        "40": 1522970,
+        "44": 1522922,
+        "48": 1522630,
+        "56": 1522830
+      },
+      "nav": 1525436
     },
     "image": {
-      "bytes": 1519488,
-      "sha256": "6949d5b1042d5e557de999d13c88d1f56c9312a46f7a83f65ed74fe5490f10f7",
-      "version": "D1.1.0E",
+      "bytes": 1521782,
+      "sha256": "a7478da8ea768104eeaea7d8f8429a512be65b2d5f5991becde37ddaec8dd692",
+      "version": "P1.1.0E",
       "regions": {
         "c": [
           57344,
@@ -79,20 +80,20 @@
           "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
         ],
         "b": [
-          1457300,
-          "ef7f2e8a18cb865fa9472fa308a1c533ff0e52e1aff15305d92d1965bff526e8"
+          1460540,
+          "5d0ffd378254cddf6e47bca2f566bc4b518f754000ec914883522ec2631bc98f"
         ],
         "e": [
           184320,
-          "1d9168584ea31bf92512a05b04eb39b1b9c0aab16baf8996a795d1ea777f886b"
+          "139957c5094b17dbe1aa9a682b8df7398038d2a4637f2db017d5cd5cc2054e53"
         ]
       },
       "differences": {
         "c": 0,
         "g": 0,
         "f": 0,
-        "b": 6428,
-        "e": 4676
+        "b": 9739,
+        "e": 3467
       },
       "reverse": "a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323"
     }
@@ -110,24 +111,24 @@
       "mask_bytes": 36
     },
     "pixels": {
-      "views": 516,
-      "rgb565_stream": "18874e690adcae7cfffd2f09028866e0af276b38b8ff6ccb7871a47c08b44493",
-      "reference": "1a10e77a76beb63642acc5bf2b42594846ad1bc432f8f1b810d07e40e205304b"
+      "views": 544,
+      "rgb565_stream": "6a7f9e228e3bad43548efb038f273725376947660e4abcf665d018164d07f035",
+      "reference": "ef38533bfb252fa73247eb264c68b16d2cb61172e29617a30b907aadebe93a18"
     },
     "target": {
       "control": {
         "start": "0x1a7b14",
         "end": "0x1a91e4",
         "bytes": 5840,
-        "sha256": "a7d42122ccafb360f12250c261d1bbdddbf395754bea8a41d139da4122b2ee5d",
+        "sha256": "caf46e386c9a6e3f1d60b1622a74275e3b01f3e15b9d71a9b85feda5122b78ee",
         "room": 284
       },
       "display": {
         "start": "0x1a4c44",
-        "end": "0x1a6f58",
-        "bytes": 8980,
-        "sha256": "61cd1de02a955761069ca5fdadc1bbbdb6031e4594c3cf932d9f1204e3c43619",
-        "room": 136,
+        "end": "0x1a6f64",
+        "bytes": 8992,
+        "sha256": "720af376fa3ff7ad05da86811216759ec6a2ec915ae13cace3eb22df6f2c9d12",
+        "room": 124,
         "after_mask": 62
       },
       "midi": {
@@ -146,28 +147,29 @@
       },
       "saving": {
         "start": "0x1718dc",
-        "end": "0x173cbc",
-        "bytes": 9184,
-        "sha256": "1bfab376c53ac2d8cd10e5cda7be9ae78e4d4149e818c91e90078b5f3552e3b8",
-        "room": 8260
+        "end": "0x174964",
+        "bytes": 12424,
+        "sha256": "d9865cc4989055bfc3e58dc85bb4ad1aa915b6f0ecdd88f2c6e949ab408ea831",
+        "room": 5020
       },
       "wire": {
         "bytes": 252,
         "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
       },
-      "frames": 97,
+      "frames": 112,
       "allocated_extra_ram": 0,
       "dispatch": {
-        "40": 1521350,
-        "44": 1521302,
-        "48": 1521076,
-        "56": 1521210
-      }
+        "40": 1522970,
+        "44": 1522922,
+        "48": 1522630,
+        "56": 1522830
+      },
+      "nav": 1525436
     },
     "image": {
-      "bytes": 1519688,
-      "sha256": "c8c8a1d38d34531723fae0d879028c821a7782bfe1a97ee4ef60afdfb4be1789",
-      "version": "D1.1.0S",
+      "bytes": 1521972,
+      "sha256": "c5412e871ee59ce0ae3962895ca00cff26b9154786a293fb87b1b573dce144a0",
+      "version": "P1.1.0S",
       "regions": {
         "c": [
           57344,
@@ -182,20 +184,20 @@
           "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
         ],
         "b": [
-          1457340,
-          "8a98e026f02e1da9b4bde8e20ca215bc0678c8adf191e97a557de7364fec26b3"
+          1460580,
+          "661225a745919d2857e36360b48139a479417a5f1257415f2a4e8735c2d62ec1"
         ],
         "e": [
           184320,
-          "817a9113987fa8a908e5197d00cd9a6c5573cc6f7c9c4e35b9ab6afde61fbcf9"
+          "7595714875caeec9600a886e23c1b07efcd6f6a0674f5a4ba2eb7826baecdb22"
         ]
       },
       "differences": {
         "c": 0,
         "g": 0,
         "f": 0,
-        "b": 6469,
-        "e": 6800
+        "b": 9780,
+        "e": 5329
       },
       "reverse": "a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323"
     }
@@ -214,24 +216,24 @@
       "mask_bytes": 45
     },
     "pixels": {
-      "views": 516,
-      "rgb565_stream": "a188be0b0802cbf868d01f83320e0425d60882f77108c0fcc1b6c0f8b402d949",
-      "reference": "1a10e77a76beb63642acc5bf2b42594846ad1bc432f8f1b810d07e40e205304b"
+      "views": 544,
+      "rgb565_stream": "48d47021b133b96b35f76c2f1c664ba72c1047526aca7b4375aa7fb26237bb44",
+      "reference": "ef38533bfb252fa73247eb264c68b16d2cb61172e29617a30b907aadebe93a18"
     },
     "target": {
       "control": {
         "start": "0x1a7b14",
         "end": "0x1a91e4",
         "bytes": 5840,
-        "sha256": "da9860a838b826b7d66db7f4f19054cc75dfa65ed2b093e98126061a4d5d7bd0",
+        "sha256": "bbcfa4c24afa29832472a0becf1949f46f9d80e1df2a1938ac6ae359755143fa",
         "room": 284
       },
       "display": {
         "start": "0x1a4c44",
-        "end": "0x1a6f44",
-        "bytes": 8960,
-        "sha256": "c393af6a70bd6a57151280153436ae25e600e7b5dec0ae4844a2ae3a12257acb",
-        "room": 156,
+        "end": "0x1a6f50",
+        "bytes": 8972,
+        "sha256": "148e5fb7a54337cd87aab51df033210d2f27889887e4078dc25ed7f8784a520c",
+        "room": 144,
         "after_mask": 62
       },
       "midi": {
@@ -250,28 +252,29 @@
       },
       "saving": {
         "start": "0x1718dc",
-        "end": "0x173cbc",
-        "bytes": 9184,
-        "sha256": "fe06a838c1c34c5d5707a7c223cfaa0d3553127f2e1c0785d5de2e8174976cfd",
-        "room": 8260
+        "end": "0x174964",
+        "bytes": 12424,
+        "sha256": "9872845699cbaedacf871dc34e130cb95faf456526ce16abd6a0e4fec6537e7a",
+        "room": 5020
       },
       "wire": {
         "bytes": 252,
         "sha256": "e0ff34b35709d1ab43af677fc57d844d5c08ee1077637631146db54762a51f18"
       },
-      "frames": 97,
+      "frames": 112,
       "allocated_extra_ram": 0,
       "dispatch": {
-        "40": 1521350,
-        "44": 1521302,
-        "48": 1521076,
-        "56": 1521210
-      }
+        "40": 1522970,
+        "44": 1522922,
+        "48": 1522630,
+        "56": 1522830
+      },
+      "nav": 1525436
     },
     "image": {
-      "bytes": 1519676,
-      "sha256": "411528aca892d062dad40eb5136408a327a80995213f5047faf68d09af1ad2dc",
-      "version": "D1.1.0P",
+      "bytes": 1521963,
+      "sha256": "f07e08c5ea6ad41fef6c8f48deda2a3373e7d80f1fd3bf2b4463916c844ccbe1",
+      "version": "P1.1.0P",
       "regions": {
         "c": [
           57344,
@@ -286,20 +289,20 @@
           "72594c76568b13d11a62c98fd7890eadfc5c9941a7cdb7f632ba1c59a2c87423"
         ],
         "b": [
-          1457340,
-          "dd3cad0a13fe86b344aa7b31de3c7c4c7552825b6dff0b5c108ef0615dbf9e2e"
+          1460580,
+          "0b00dfe0e385d4af38c48e3c45e0f93c7bb7a8893f6b4624855859e0db9df08d"
         ],
         "e": [
           184320,
-          "ba3e4fd06b6bbf18955988a51472f017435e1f25da235e1a49d6f0d31be85734"
+          "440cb2de09a7935ec90dfd214bc875d5f075eec088604cc22c17a4493e2a701f"
         ]
       },
       "differences": {
         "c": 0,
         "g": 0,
         "f": 0,
-        "b": 6469,
-        "e": 6823
+        "b": 9780,
+        "e": 5347
       },
       "reverse": "a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323"
     }

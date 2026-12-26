@@ -20,8 +20,32 @@ extern volatile gp50_fs_ab_state test_fs;
 #define OWNER (*(const volatile uint32_t *)0x2001f440u)
 #define FS (*(const volatile gp50_fs_ab_state *)0x2001f580u)
 #endif
+#include "nav_state.h"
+#include "home_filter.h"
+#ifndef W_HOST
+extern void nav_lamp(unsigned,unsigned,unsigned,unsigned);
+static __attribute__((noinline)) void stomp_yellow(void){
+    /* GP-50 0x484f6, two RGB slots. Respect transient blink sequences.
+     * Active low, 3=blue, 5/6=green/red, 4=red+green. */
+    for(unsigned i=0;i<2;i++){
+        const volatile uint16_t *led=(const volatile uint16_t *)(0x20010b48u+i*8u);
+        if(!led[1] && (led[0]&255)!=4) nav_lamp(i,4,0,0);
+    }
+}
+#endif
 static __attribute__((noinline)) void stomp_snapshot(gp50_pbx_ui *u) {
-    if (MODE!=GP50_MODE_STOMP) return;
+    u->detail[1]=nav_mode(u);
+#ifndef W_HOST
+    WPrompt *v=wp();
+    if(!v->phase&&v->notice==WM_TOAST){
+        v->notice=0;
+        if(v->owner==u->number && gp50_millis()-v->panel<1800u)
+            pbxf_message(u,PX_ABSENT);
+    }
+    if(u->detail[1]==NAV_SCENE && (wf_window()&255)==3 &&
+       u->panel && wf_above(u->panel)) stomp_yellow();
+#endif
+    /* The physical assignments remain visible in every navigation mode. */
     for (unsigned i=0;i<2;i++) {
         const volatile uint8_t *m=MASKS+4*i;
         const volatile gp50_fs_ab_binding *b=&FS.binding[i];
@@ -46,4 +70,5 @@ static __attribute__((noinline)) void stomp_snapshot(gp50_pbx_ui *u) {
             if (bits & (1u<<index)) u->path.tag[j]|=16u<<i;
         }
     }
+    home_filter(u);
 }

@@ -1,8 +1,11 @@
 --- a/clock.ld
 +++ b/clock.ld
-@@ -76,7 +76,15 @@
+@@ -76,17 +76,37 @@
  soft_upper = 0x1a63f0;
  soft_lower = 0x1a6fe0;
++gp50_param_range = 0x1b1c16;
++gp50_param_get = 0x1b1bee;
++dl_reload_slot = 0x4722a;
 +gp50_block_select = 0x1b1afe;
 +gp50_block_set_enabled = 0x1b1a98;
 +gp50_param_set = 0x1b1c5e;
@@ -17,17 +20,29 @@
 +        delay.o(.text.w_request)
          store.o(.text .text.ready .text.valid_source .text.pre .text.post .text.field .text.w_apply)
          . = 0x17217e - 0x1718dc;
-@@ -89,5 +97,9 @@
+         store.o(.text.w_submit .text.w_done)
+-        dialog.o(.text .text.*)
+-        screen.o(.text.band)
++        dialog.o(.text .text.visible .text.action .text.w_register .text.w_exit .text.w_home .text.w_turn .text.w_k1)
++        . = 0x1724ea - 0x1718dc;
++        dialog.o(.text.w_k2 .text.w_k3)
++        . = 0x17251e - 0x1718dc;
++        dialog.o(.text.w_save)
+         . = 0x172642 - 0x1718dc;
+-        screen.o(.text .text.*)
++        screen.o(.text .text.bottom* .text.w_transfer)
++        screen.o(.text.*)
          control.o(.text.stomp_snapshot*)
          lcd.o(.text.stomp_badges*)
 +        command.o(.text.*)
 +        migration.o(.text.z_cache)
++        dialog.o(.text.*)
 +        delay.o(.text .text.*)
          __saving_code = .;
 +        delay.o(.rodata .rodata.*)
          command.o(.rodata .rodata.*)
          store.o(.rodata .rodata.*)
-@@ -155,4 +167,5 @@
+@@ -152,4 +172,5 @@
          *(.text .text.* .rodata .rodata.* .srodata .srodata.*)
      }
 +    ASSERT(w_request==0x1719d6 && z_load==0x1a8d3a, "Scene entry")
@@ -55,13 +70,27 @@
 +    if (!dl_decode(&s->bank,s->opaque,u->n)) {
          s->active=GP50_NONE; s->recovery=1; s->result=PBX_PARTIAL;
          gp50_preset_mark_modified(); return;
-@@ -30,5 +30,5 @@
-  * release into a learned value. In that case preserve V's protected recall.
-  * A repeated CC is intentionally a no-op for the current live edits. */
+@@ -25,20 +25,2 @@
+     s->tx_valid=s->tx_page=0;
+ }
+-/* The selector and CC104 use this same helper under the component gate.
+- * No file, storage or UI operations on this path.
+- * Auto mode learns a changed field before leaving. Do not turn an EXP
+- * release into a learned value. In that case preserve V's protected recall.
+- * A repeated CC is intentionally a no-op for the current live edits. */
 -uint32_t w_request(PbxState *s,uint32_t action,uint32_t i,uint32_t b,uint32_t p,uint8_t tag) {
-+uint32_t dl_legacy(PbxState *s,uint32_t action,uint32_t i,uint32_t b,uint32_t p,uint8_t tag) {
-     if (action!=PBX_RECALL || !s || i>=3 || i==s->active || b || p || tag || s->active>=3 ||
-         !(s->bank.flags&(1u<<i)) || !(s->bank.flags&PBX_AUTO) ||
+-    if (action!=PBX_RECALL || !s || i>=3 || i==s->active || b || p || tag || s->active>=3 ||
+-        !(s->bank.flags&(1u<<i)) || !(s->bank.flags&PBX_AUTO) ||
+-        s->opaque_n || s->recovery || s->exp_on_entry)
+-        return pbx_scenes_command(s,action,i,b,p,tag);
+-    if (!pbxf_dirty()) return pbx_scenes_command(s,PBX_RECALL,i,0,0,0);
+-    WUndo keep;
+-    if (!w_backup(s,&keep)) return PBX_CONFLICT;
+-    uint32_t rc=pbx_scenes_command(s,PBX_CAPTURE,s->active,0,0,0);
+-    if (!rc) rc=pbx_scenes_command(s,PBX_RECALL,i,0,0,0);
+-    if (rc) w_rollback(s,&keep);
+-    return rc;
+-}
 --- a/migration.c
 +++ b/migration.c
 @@ -1,5 +1,5 @@
@@ -87,11 +116,15 @@
 +              wp()->choice==1 || wp()->choice==2) ? dl_change(s) : changed(s,b))) return 0;
      return pbx_scenes_ready(s);
  }
-@@ -88,8 +90,8 @@
+@@ -88,8 +90,12 @@
      /* The new common model now supplies a real initial value for each
       * eligible field, without affecting linked rows in any other block. */
 -    if (s->goal.mask && pbx_scenes_ready(s)) pbx_seed(s);
-+    if (s->goal.mask && pbx_scenes_ready(s)) dl_seed(s);
++    /* A V2 preset loaded with unreadable time (e.g. Sync) may now have
++     * a confirmed, unlinked time. Reseed only after successful SAVE.
++     * The ordinary seed reader keeps ambiguous fields unknown. */
++    if ((s->goal.mask || (s->seedtoken[GP50_DLY] && s->seed[GP50_DLY][1]==PBX_UNKNOWN))
++        && pbx_scenes_ready(s)) dl_seed(s);
  }
  unsigned z_matches(PbxState *s) {
 -    if (!pbx_observe(s,&s->check) || !pbx_equal(&s->bank,&s->before,&s->check)) return 0;
@@ -107,22 +140,23 @@
 +#include "delay.h"
  unsigned z_prepare(PbxState *);
  void z_abort(PbxState *,const WUndo *);
-@@ -103,5 +103,6 @@
+@@ -103,5 +103,7 @@
          unsigned scene=v->choice<W_ALL?v->choice:s->active;
          if (scene>=3 || v->active!=s->active || s->opaque_n || !w_backup(s,keep)) return WM_LOCKED;
 -        if (!z_prepare(s)) return WM_CONFLICT;
-+        if (!z_prepare(s)) return s->chain[GP50_DLY]!=gp50_block_model(GP50_DLY)?WM_DLY:WM_CONFLICT;
++        v->n=0; v->old_used=0;
++        if (!z_prepare(s)) return v->n?WM_DLY:WM_CONFLICT;
 +        if (!dl_stage(s,scene)) return WM_DLY;
          unsigned result=pbx_scenes_command(s,PBX_CAPTURE,scene,0,0,0);
          if (result || s->active!=scene) return result==PBX_FULL?WM_FULL:WM_CONFLICT;
-@@ -109,5 +110,5 @@
+@@ -109,5 +111,5 @@
          /* Capture checked two readings and saved exactly that frame.
           * Never use the non-vetoable background encoder's fallback. */
 -        n=pbx_encode(&s->bank,0,scene,s->tx,PBX_CAP);
 +        n=dl_encode(&s->bank,0,scene,s->tx,PBX_CAP);
          if (!n || n>PBX_CAP) return WM_FULL;
          if (n<8 || ((s->tx[1]>>3)&3u)!=scene ||
-@@ -170,5 +171,5 @@
+@@ -170,5 +172,5 @@
      }
      PbxState *s=ws();
 -    if (v->choice==W_ALL && v->n && !s->opaque_n && s->active<3 && !pbx_decode(&s->bank,s->tx,v->n)) {
@@ -131,13 +165,67 @@
      }
 --- a/flow.h
 +++ b/flow.h
-@@ -9,5 +9,5 @@
+@@ -3,4 +3,6 @@
+ #ifndef PBX_FLOW_H
+ #define PBX_FLOW_H
++#define PBX_AUTO_SAVE 1
++#define WM_TOAST 0xb7u
+ #include "control.h"
+ #include "gp50_features.h"
+@@ -9,6 +11,8 @@
 
  enum { W_IDLE,W_PICK,W_CHECK,W_WAIT,W_WRITE,W_OK,W_REFUSED,W_UNCERTAIN };
 -enum { WM_NONE,WM_BUSY,WM_RETRY,WM_CHANGED,WM_LOCKED,WM_FULL,WM_CONFLICT,
 +enum { WM_NONE,WM_BUSY,WM_DLY,WM_CHANGED,WM_LOCKED,WM_FULL,WM_CONFLICT,
         WM_REFUSED,WM_UNKNOWN,WM_BASE,WM_DIRECT,WM_LIMIT };
++enum { DR_KNOB=1, DR_FOOT, DR_OWNER, DR_EXP, DR_TARGET, DR_SOURCE, DR_SEED,
++       DR_ROWS, DR_SYNC, DR_READ };
  enum { W_ALL=3,W_SCENE_ENTRY=8,W_MAX_CACHE=215,W_SAVE=5 };
+ typedef struct {
+--- a/dialog.c
++++ b/dialog.c
+@@ -42,4 +42,29 @@
+     }
+     return 0;
++}
++/* Called only after an explicit SAVE. A confirmed refusal has already
++ * undone the cache and the bank. Keep coherent live drafts. Reload only
++ * the verified SOURCE if navigation would otherwise remain blocked. */
++extern void dl_reload_slot(unsigned);
++extern unsigned dl_incompatible(PbxState *);
++static __attribute__((noinline)) void automatic(uint8_t *ctx){
++    WPrompt *v=wp();
++    if(v->phase!=W_REFUSED||v->notice==WM_CHANGED||!visible(ctx))return;
++    unsigned slot=v->owner;
++    if(!wf_claim(WF,1))return;
++    PbxState *s=ws();
++    unsigned ok=slot<100 && slot==s->owner && w_epoch(v) &&
++        WRAM->save_owner==slot+1 && v->dest==w_dest(ctx) &&
++        s->generation==v->generation && s->active==v->active &&
++        !s->recovery && !s->opaque_n && pbx_scenes_ready(s);
++    unsigned reload=ok && (v->notice==WM_DLY||dl_incompatible(s));
++    wf_release(WF);
++    if(!ok || !w_epoch(v) || gp50_preset_number()!=slot)return;
++    v->phase=W_IDLE;
++    if(reload)dl_reload_slot(slot);
++    if(!wp()->phase&&gp50_preset_number()==slot){
++        v->owner=slot;v->panel=gp50_millis();v->notice=WM_TOAST;
++    }
++    wf_home();
+ }
+ uint32_t w_k1(uint8_t *ctx,uint8_t *e) { return wp()->phase?0:wf_character(ctx,e); }
+@@ -89,8 +114,10 @@
+ uint32_t w_save(uint8_t *ctx) {
+     WUndo keep;
+-    if (action(ctx) && w_apply(ctx,&keep)) {
++    if (!action(ctx))return 0;
++    if (w_apply(ctx,&keep)) {
+         wf_original_handler(ctx);
+         w_finish(&keep);
+     }
++    automatic(ctx);
+     return 0;
+ }
 --- a/screen.c
 +++ b/screen.c
 @@ -58,4 +58,5 @@
@@ -146,3 +234,21 @@
 +        case WM_DLY: return "DLY MODEL/SYNC/EXP/MAP";
          case WM_BUSY: return "BUSY";
          case WM_CHANGED: return "PRESET CHANGED";
+--- a/control.c
++++ b/control.c
+@@ -39,5 +39,5 @@
+         uint32_t b = order[j];
+         uint32_t on = gp50_block_enabled(b);
+-        if (!on && (!pbx_scenes_present(b) || (!u->short_layout && u->hidden < 1024 && (u->hidden & (1u << b))))) continue;
++        if (u->page!=P_HOME && !on && (!pbx_scenes_present(b) || (!u->short_layout && u->hidden < 1024 && (u->hidden & (1u << b))))) continue;
+         if (on) p->on |= (uint16_t)(1u << p->n);
+         p->tag[p->n++] = (uint8_t)b;
+--- a/lcd.c
++++ b/lcd.c
+@@ -244,5 +244,5 @@
+     static const char *const messages[PX_LIMIT] = {
+         [PX_NO_SCENE]="EMPTY SCENE",[PX_BAD]="CHECK SCENE DATA",[PX_CONFLICT]="CHECK MODEL / EXP",
+-        [PX_CPU]="CPU LIMIT",[PX_VERIFY]="NOT CONFIRMED",[PX_PARTIAL]="CHECK PRESET",
++        [PX_ABSENT]="NOT SAVED",[PX_CPU]="CPU LIMIT",[PX_VERIFY]="NOT CONFIRMED",[PX_PARTIAL]="CHECK PRESET",
+         [PX_BUSY]="BUSY",[PX_INVALID]="INVALID VALUE",[PX_FULL]="SCENE FULL",
+         [PX_EXP]="EXP ASSIGNED",[PX_INDEX]="CC104 OUT OF RANGE",[PX_NEED_BASE]="SCENE PROTECTED",

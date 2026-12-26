@@ -47,7 +47,7 @@ def compile_text(tree, language):
     modified = {f.relative_to(src).as_posix() for f in src.rglob("*") if f.is_file()
                 and (not (PBX / "native" / f.relative_to(src)).exists()
                      or f.read_bytes() != (PBX / "native" / f.relative_to(src)).read_bytes())}
-    allowed = {"clock.ld", "control.c", "route.c", "lcd.c", "command.c", "migration.c", "store.c", "delay.c", "delay.h", "flow.h", "screen.c"}
+    allowed = {"clock.ld", "control.c", "route.c", "lcd.c", "command.c", "migration.c", "store.c", "delay.c", "delay.h", "flow.h", "screen.c", "dialog.c"}
     if language != "en":
         allowed.update(["lcd.c", "screen.c", "accents.h"])
     require(modified == allowed, "unexpected source difference")
@@ -113,7 +113,7 @@ def host(build, tree, cc, screens, sanitize, language):
                    native / "lcd.c", native / "screen.c", native / "display.c", build / "masks.c",
                    binary=True)
         data = io.BytesIO(raw)
-        tones = [visual(data, 129) for _ in range(4)]
+        tones = [visual(data, 136 if native == src else 132) for _ in range(4)]
         require(not data.read(), "unexpected view")
         return raw, tones
 
@@ -121,15 +121,26 @@ def host(build, tree, cc, screens, sanitize, language):
     data, frames = draw(src)
     if language == "en":
         for a,b in zip(base,frames):
-            changed = {k for k in a if a[k]!=b[k] and not k.startswith("badge-")}
-            require(changed == {"locked-02","refused-02","uncertain-02"},
+            changed = {k for k in a if a[k]!=b[k] and not k.startswith(("badge-","nav-"))}
+            require(changed == {"notice-15","locked-02","refused-02","uncertain-02"},
                     "unexpected English change " + repr(changed))
     for tone, (a, b) in enumerate(zip(base, frames)):
-        require(a.keys() == b.keys() and not any(k.startswith("language-") for k in b), "view list")
+        require(set(b)-set(a)=={f"filter-{i:02d}" for i in range(4)} and a.keys()<=b.keys() and not any(k.startswith("language-") for k in b), "view list")
         require(all(a[k] == b[k] for k in ("home-00", "home-01")), "technical Home changed")
         if language != "en":
             require(all(a[k] != b[k] for k in ("menu-00", "settings-03", "clock-06", "replace-02")),
                     "missing translation")
+        for active in range(3):
+            key = f"nav-{active:02d}"
+            oracle = bytearray(a[key])
+            for i in range(3):
+                rgb = 0xffd56b if active == i else 0x89a4bd
+                wire = (rgb>>8)&0xf800 | (rgb>>5)&0x7e0 | (rgb>>3)&31
+                for y in range(7):
+                    margin = int(y in (0,6))
+                    for x in range(margin,6-margin):
+                        struct.pack_into(">H",oracle,2*((4+y)*160+44+i*8+x),wire)
+            require(oracle==b[key], "Scene Nav icon or adjacent pixels")
         # Physical coordinates are independent of clipping. Only pixels in
         # expected corner rectangles can change, including the bottom row.
         for idx, marks in enumerate([[(0,2)], [(0,2),(8,1)], [(0,3),(8,1)],
@@ -155,8 +166,8 @@ def host(build, tree, cc, screens, sanitize, language):
             folder.mkdir(mode=0o700, parents=True, exist_ok=False)
             for key, pixels in b.items():
                 (folder / (key + ".png")).write_bytes(png(pixels))
-    print("PASS 129 views x 4 palettes, two clip grids, Home preserved")
-    return dict(views=516, rgb565_stream=sha(data), reference=sha(reference))
+    print("PASS 136 views x 4 palettes, two clip grids, Home preserved")
+    return dict(views=544, rgb565_stream=sha(data), reference=sha(reference))
 
 
 def target(root, build, tree, nds, baseline, language):
@@ -184,12 +195,12 @@ def target(root, build, tree, nds, baseline, language):
         return {name: int(addr, 16) for addr, name in re.findall(pattern, symbols, re.M)}
 
     before, after = globals_in(old), globals_in(nm)
-    private = {'w_apply': 1514786, 'z_cache': 1518942, 'z_abort': 1740634, 'z_commit': 1740682, 'z_matches': 1740708}
+    private = {'w_apply': 1514786, 'z_cache': 0x172e3a, 'z_abort': 1740634, 'z_commit': 1740682, 'z_matches': 0x1a8fb6}
     require(all(after.get(k) == private.get(k, v) for k, v in before.items()), "unexpected callback movement")
     expected = set() if language == "en" else {"pbx_accents"}
-    require(after.keys() - before.keys() == expected | set(['dl_action', 'dl_change', 'dl_decode', 'dl_encode', 'dl_event', 'dl_get', 'dl_legacy', 'dl_parameter', 'dl_post', 'dl_recall', 'dl_save', 'dl_seed', 'dl_set', 'dl_stage', 'dl_verify']), "unexpected export")
+    require(after.keys() - before.keys() == expected | set(['nav_home','dl_incompatible','dl_action', 'dl_change', 'dl_decode', 'dl_encode', 'dl_event', 'dl_get', 'dl_parameter', 'dl_post', 'dl_recall', 'dl_save', 'dl_seed', 'dl_set', 'dl_stage', 'dl_verify']), "unexpected export")
     absolute = r"^([0-9a-f]+) A (\S+)$"
-    require(set(re.findall(absolute, old, re.M)) | set([('001b1246', 'pbx_scenes_event'), ('001b1464', 'pbx_scenes_set'), ('001b153a', 'pbx_scenes_get'), ('001b1a98', 'gp50_block_set_enabled'), ('001b1afe', 'gp50_block_select'), ('001b1c5e', 'gp50_param_set')]) == set(re.findall(absolute, nm, re.M)),
+    require(set(re.findall(absolute, old, re.M)) | set([('001b1c16','gp50_param_range'), ('001b1bee','gp50_param_get'), ('0004722a','dl_reload_slot'), ('000170de', 'nav_snapshot'), ('00027ea2', 'nav_previous'), ('00027e76', 'nav_next'), ('00047452', 'nav_stomp'), ('000474ae', 'nav_set'), ('00021d2e', 'nav_tiles'), ('00021680', 'nav_labels'), ('00047526', 'nav_leds'), ('000484f6', 'nav_lamp')]) | set([('001b1246', 'pbx_scenes_event'), ('001b1464', 'pbx_scenes_set'), ('001b153a', 'pbx_scenes_get'), ('001b1a98', 'gp50_block_set_enabled'), ('001b1afe', 'gp50_block_select'), ('001b1c5e', 'gp50_param_set')]) == set(re.findall(absolute, nm, re.M)),
             "changed addresses or bindings")
 
     # One static frame per function. Compare every common entry with B.
@@ -200,11 +211,11 @@ def target(root, build, tree, nds, baseline, language):
             name = loc.split(":")[-1]
             require(kind == "static" and name not in usage, "unbounded or duplicated frame")
             usage[name] = int(size)
-    frames = dict(PINS["frames"], stomp_badges=48, stomp_snapshot=64)
+    frames = dict(PINS["frames"], stomp_badges=72, stomp_yellow=24, nav_mode=0, nav_cycle=24, nav_input=48, nav_home=24, stomp_snapshot=64)
     frames.pop("w_request")  # zero-frame assembly dispatcher
-    frames.update({'typed': 0, 'same': 0, 'valid': 0, 'safe': 24, 'set_ok': 40, 'identity': 32, 'id_ok': 0, 'observe': 40, 'stable': 24, 'preview': 24, 'prepare': 48, 'swap': 64, 'conclude': 48, 'change_to': 24, 'dl_encode': 64, 'dl_decode': 72, 'dl_post': 32, 'dl_seed': 32, 'dl_verify': 32, 'dl_event': 32, 'dl_save': 32, 'dl_set': 24, 'dl_get': 24, 'dl_change': 88, 'dl_stage': 32, 'dl_recall': 32, 'dl_action': 32, 'dl_legacy': 40})
+    frames.update({'typed': 0, 'same': 0, 'valid': 0, 'automatic': 32, 'slot_three': 24, 'trail_range': 32, 'division': 32, 'different': 32, 'remember': 32, 'dl_incompatible': 24, 'w_transfer': 112, 'guard_reason': 32, 'decline.isra': 0, 'set_ok': 40, 'identity': 32, 'id_ok': 0, 'observe': 40, 'stable': 24, 'preview': 32, 'prepare': 48, 'swap': 64, 'conclude': 48, 'change_to': 32, 'fetch': 16, 'dl_encode': 64, 'dl_decode': 72, 'dl_post': 32, 'dl_seed': 32, 'dl_verify': 32, 'dl_event': 32, 'dl_save': 32, 'dl_set': 24, 'dl_get': 24, 'dl_change': 96, 'core_ok': 32, 'shared': 56, 'dl_stage': 40, 'dl_recall': 32, 'dl_action': 32})
     dis = tool("objdump","-d","home.elf")
-    for func, ops in {"w_request": ["beqz","lbi","bnec","beqc","j","j","j"],
+    for func, ops in {"w_request": ["beqz","beqc","lbi","bnec","j","j","j"],
                       "dl_parameter": ["fmtsr","fui2s","j"]}.items():
         asm = dis.split("<"+func+">:\n")[1].split("\n\n")[0]
         require([l.split("\t")[2] for l in asm.splitlines()]==ops, func)
@@ -269,6 +280,7 @@ def target(root, build, tree, nds, baseline, language):
     sections["dispatch"] = {i:after["dl_"+name] for i,name in
                             [(40,"get"), (44,"set"), (48,"event"), (56,"save")]}
     report["dispatch"] = {str(k):v for k,v in sections["dispatch"].items()}
+    sections["nav"] = report["nav"] = after["nav_home"]
     return report, sections
 
 
