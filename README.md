@@ -10,7 +10,23 @@ This source-only fork contains PBx Guitar for the Valeton GP-50. It adds three s
 | Español | `--language es` | D1.1.0S |
 | Português | `--language pt` | D1.1.0P |
 
-The D builds are private, offline-tested candidates for independent delay models. Read the [supported models, Sync and backup requirements](pbx/locale/dly/README.md) before testing. They retain live K1 switching and Stomp badges. The original Valeton menus remain unchanged. The original firmware and PBx logo are external inputs. No firmware binary is distributed here.
+## DLY V3 candidate
+
+**Offline checks passed. Physical validation of DLY V3 is pending.** This fork distributes source only. Build instructions require your own authorized firmware and local PBx inputs.
+
+From Home, press PARA and turn the left knob (K1) to switch immediately between BASE, SC1 and SC2. EXIT keeps the current sound. EDIT CHAIN opens the original editor. MIDI CC104 values 0, 1 and 2 recall existing scenes. In Stomp mode, numbered Home badges show the assigned switches even when an effect is bypassed.
+
+A preset can now use Pure in BASE, Analog in SC1 and Tape in SC2. Ping Pong, Tube, Sweet Echo and Rev Echo are also supported. **Keep DLY Sync off.** DLY parameters assigned to EXP, a knob or a footswitch A/B pair prevent independent model switching. Other blocks share their model across scenes. Read the [DLY guide](pbx/locale/dly/README.md) before testing.
+
+A player reported smooth scene changes without an audible gap or click when the effect models stayed the same. Switching delay models can interrupt tails. Audio continuity across model changes still needs testing on a GP-50.
+
+**Back up presets before saving in V3.** Older builds cannot edit V3 scene records. Keep a separate pre-V3 backup for rollback.
+
+## Contributions
+
+Issues and pull requests are welcome. The issue tracker is currently disabled on this fork. For a proposed fix, open a [pull request targeting this fork](https://github.com/psbarrales/PBx-Guitar/pulls) with reproduction steps, build language and test results. Use synthetic presets and keep firmware files, extracted assets, personal backups and credentials out of submissions.
+
+PBx builds on [Peppercorn](https://github.com/sfranjou/Peppercorn) by Sebastian Franjou. The [MIT license](LICENSE) covers the original PBx code. The [licensing overview](LICENSING.md) describes upstream exceptions. Valeton firmware and material derived from it remain outside that grant.
 
 The following is Sebastian Franjou's upstream Peppercorn README. Its hosted installer and releases are for Peppercorn. For PBx use the source instructions above.
 

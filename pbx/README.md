@@ -1,10 +1,10 @@
 # PBx Guitar for Valeton GP-50
 
-This is the source for PBx Guitar **Z1.1.0B**, an unofficial modification for the GP-50 running the 1.1.0 firmware family. It is a fork of [Peppercorn](https://github.com/sfranjou/Peppercorn/tree/0c04c3022db8a2157018f8323309b58c40b2d6fd) by Sebastian Franjou. That precise commit is the parent of this port. The original tree, tools, installer and notices are retained. Peppercorn's hosted installer builds Peppercorn. It does not build PBx.
+This tree contains the **DLY V3 candidate** and its **Z1.1.0B** build baseline for PBx Guitar, an unofficial modification for the GP-50 running the 1.1.0 firmware family. It is a fork of [Peppercorn](https://github.com/sfranjou/Peppercorn/tree/0c04c3022db8a2157018f8323309b58c40b2d6fd) by Sebastian Franjou. That precise commit is the parent of this port. The original tree, tools, installer and notices are retained. Peppercorn's hosted installer builds Peppercorn. It does not build PBx.
 
 ## Language variants (D1.1.0E, D1.1.0S and D1.1.0P)
 
-The [DLY V3 guide](locale/dly/README.md) covers the new scene format, limitations and downgrade precautions. The B build below is the common, known physical baseline. For a fixed-language alternative, use the [language build and verification guide](locale/README.md). It explains how to compile English (`en`, D1.1.0E), Spanish (`es`, D1.1.0S), or Portuguese (`pt`, D1.1.0P) with the same source. No per-language branches or on-device selector are required. PBx's own menus are localized. Original Valeton menus are unchanged. All three variants passed offline validation; physical tests are pending.
+The [DLY V3 guide](locale/dly/README.md) covers the new scene format, limitations and downgrade precautions. The B build below is the common, known physical baseline. For a fixed-language alternative, use the [language build and verification guide](locale/README.md). It explains how to compile English (`en`, D1.1.0E), Spanish (`es`, D1.1.0S), or Portuguese (`pt`, D1.1.0P) with the same source. No per-language branches or on-device selector are required. PBx's own menus are localized. Original Valeton menus are unchanged. All three D builds passed offline validation. Hardware validation of DLY V3 remains pending. Keep a pre-V3 preset backup for rollback.
 
 ## Operation and evidence
 

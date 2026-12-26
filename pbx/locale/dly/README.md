@@ -1,4 +1,6 @@
-# DLY by scene · private GP-50 test build
+# DLY by scene · GP-50 candidate
+
+Hardware testing is pending. Start with a [fixed-language build](../README.md) and a verified pre-V3 backup of your presets.
 
 From Home press PARA, turn K1 to the desired scene and press EDIT CHAIN. Edit the delay. Use SAVE for the normal name and preset number, then SAVE on the desired scene. For a different preset number the **entire destination** is replaced with the source preset and its updated scenes. EXIT at the scene picker cancels without submitting. Save a new model before leaving the scene. A model change awaiting SAVE blocks recall. Ordinary unsaved parameter drafts use the existing RAM behavior. Repeated CC104 keeps current edits. K1 can create an empty scene, CC104 only recalls existing scenes.
 

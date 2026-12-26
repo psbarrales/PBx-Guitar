@@ -10,6 +10,12 @@ All three languages share one source tree. Choose one language at build time. Ea
 
 The version field at `0x140f34` holds eight bytes, including the NUL. The [pinned version validator](../../sdk/scripts/ui_theme.py#L139) allows a single suffix, so the filename carries the two-letter language code. The prefix D identifies the independent delay experiment. E, S and P identify English, Spanish and Portuguese. The SDK fixes the middle digits at 1.1.0. Verify the full filename and checksum, especially on case-insensitive filesystems.
 
+## Candidate status and backup
+
+EN, ES and PT share the same DLY V3 code. Hardware validation is pending. **Keep a verified pre-V3 backup.** Older builds cannot edit V3 scene data. Try the new behavior on a disposable copy first.
+
+Pure, Analog, Tape, Ping Pong, Tube, Sweet Echo and Rev Echo can differ by scene with Sync off. Remove DLY parameter mappings to EXP, knobs or A/B pairs before attempting to change models. A Stomp bypass assignment can stay in place. Other blocks retain one shared model each. The [migration and recovery guide](dly/README.md) explains refusal cases.
+
 ## Scope
 
 Home → PARA opens the PBx menu. Turn K1 to apply BASE, SC1 or SC2 immediately. EXIT keeps the active sound. EDIT CHAIN opens the original editor. K2 and K3 stay inactive in the menu. An empty scene starts as a working copy. Existing scenes use the same guarded recall as CC104, including dirty-edit handling, readback and rollback. Only SAVE commits to a preset after the original name and number dialog. In Settings, scroll past Clock Source to select an inactive SC1 or SC2 for deletion. Deletion still requires confirmation.
@@ -36,7 +42,7 @@ Add `--screens /new/private/directory` to one command to export its 160 × 128 P
 
 Use an authorized GP-50 1.1.0 input and the exact retained or locally built [B](../README.md#full-local-verification-for-maintainers). B's SHA-256 is `a5ad01a81dc4eb9cfa8957931d07c2689849ca1f5f84ff93e3d0dda9bb6e2323`. Building B from scratch also requires the private original artwork. The assembler accepts only B with that digest. It does not fetch inputs. Keep all firmware, artwork and generated files outside this checkout.
 
-From the repository root, set `STOCK` to the authorized original BIN, `PBX_B` to the verified B image, `NDS_PREFIX` to the NDS32 toolchain prefix, `LZO_LIBRARY` to the liblzo2 shared library and `PRIVATE` to an existing private output directory outside the checkout. Use absolute paths. Run only the command for the desired language, or run all three to produce three independent images:
+From the repository root, set `STOCK` to the authorized original BIN, `PBX_B` to the verified B image, `NDS_PREFIX` to the NDS32 toolchain prefix, `LZO_LIBRARY` to the liblzo2 shared library and `PRIVATE` to an existing private output directory outside the checkout. Use absolute paths. Run the command for the desired language. Omit the output argument to verify in memory. All three commands use the same toolchain and inputs.
 
 ```sh
 # English · D1.1.0E
@@ -55,7 +61,7 @@ python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
   --output "$PRIVATE/PBx-Guitar-GP50-D1.1.0P-DLY-PT.bin"
 ```
 
-Omit `--output` to validate in memory. Output must be a new file. The command runs the host checks, links B and the requested variant, checks addresses, static frames and read-only sections, then verifies input identity, the stock and B round trips, header and region CRCs, region destinations and sizes, permitted byte spans, candidate readback and inverse reconstruction of B. C/G/F must match B exactly. The permitted changes relative to B are the version, linked control and display sections, the application tail, four PBx registry pointers and the matching event lookup address. Compression can change the file length. No device or network service is needed.
+Each output must be a new file. The command runs the host checks, links B and the requested variant, checks addresses, static frames and read-only sections, then verifies input identity, the stock and B round trips, header and region CRCs, region destinations and sizes, permitted byte spans, candidate readback and inverse reconstruction of B. C/G/F must match B exactly. The permitted changes relative to B are the version, linked control and display sections, the application tail, four PBx registry pointers and the matching event lookup address. Compression can change the file length. No device or network service is needed.
 
 | Device version | Header CRC16 | SHA-256 of the private BIN |
 | --- | --- | --- |
