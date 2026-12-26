@@ -6,11 +6,11 @@ This source-only fork contains PBx Guitar for the Valeton GP-50. It adds three s
 
 | PBx menu language | Build flag | Device version |
 | --- | --- | --- |
-| English | `--language en` | Z1.1.0C |
-| Español | `--language es` | Z1.1.0D |
-| Português | `--language pt` | Z1.1.0E |
+| English | `--language en` | P1.1.0E |
+| Español | `--language es` | P1.1.0S |
+| Português | `--language pt` | P1.1.0P |
 
-The three variants are equivalent alternatives built from B. The original Valeton menus remain unchanged. Z1.1.0B has been tested on a physical GP-50; C/D/E have passed offline checks and still require physical verification. The original firmware and PBx logo are external inputs. No PBx firmware binary is distributed here.
+The three variants are equivalent alternatives built from B. The original Valeton menus remain unchanged. Z1.1.0B has been tested on a physical GP-50. The P1.1.0 variants passed offline checks and still require physical verification. The original firmware and PBx logo are external inputs. No PBx firmware binary is distributed here.
 
 The following is Sebastian Franjou's upstream Peppercorn README. Its hosted installer and releases are for Peppercorn. For PBx use the source instructions above.
 

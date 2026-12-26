@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from common import PINS, ROOT, TARGET, TARGET_SIZE, check, regions_match, require, sha, stock_file
 import fonts
 
-VERSIONS = {"en": "Z1.1.0C", "es": "Z1.1.0D", "pt": "Z1.1.0E"}
+VERSIONS = {"en": "P1.1.0E", "es": "P1.1.0S", "pt": "P1.1.0P"}
 VERSION_OFFSET = 0x140f34 - 0x10000
 LAYOUT = [("c", 0x200000), ("g", 0x240000), ("f", 0x280000), ("b", 0), ("e", 0x190000)]
 
@@ -89,6 +89,8 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
         return dict(inputs, b=bytes(b), e=bytes(e))
 
     next_label = version.encode("ascii") + b"\0"
+    require([i for i, (a, b) in enumerate(zip(b"Z1.1.0B\0", next_label)) if a != b] == [0, 6],
+            "only the prefix and language suffix may change")
     candidate = change(original, old, new, b"Z1.1.0B\0", next_label)
     result = encode(candidate)
     read = decode(result)
@@ -101,7 +103,7 @@ def compose(stock_path, b_image, baseline, sections, language, lzo):
     delta = {k: sum(x != y for x, y in zip(original[k], v)) + abs(len(v) - len(original[k]))
              for k, v in read.items()}
     if language == "en":
-        require(delta == dict(b=1, c=0, g=0, e=0, f=0), "English differs beyond version")
+        require(delta == dict(b=2, c=0, g=0, e=0, f=0), "English differs beyond version")
     report = dict(bytes=len(result), sha256=sha(result), version=version, regions=regions,
                   differences=delta, reverse=sha(b_image))
     return result, report

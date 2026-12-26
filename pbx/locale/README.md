@@ -4,11 +4,11 @@ All three languages share one source tree on `main`. Choose one language at buil
 
 | Build switch | Device version | PBx text | HTFW bytes |
 | --- | --- | --- | ---: |
-| `--language en` | Z1.1.0C | English | 1,515,642 |
-| `--language es` | Z1.1.0D | Español | 1,515,632 |
-| `--language pt` | Z1.1.0E | Português | 1,515,616 |
+| `--language en` | P1.1.0E | English | 1,515,638 |
+| `--language es` | P1.1.0S | Español | 1,515,632 |
+| `--language pt` | P1.1.0P | Português | 1,515,623 |
 
-The version field at `0x140f34` holds eight bytes, including the NUL. The [pinned version validator](../../sdk/scripts/ui_theme.py#L139) allows a single suffix, so the filename carries the two-letter language code. C, D and E identify equivalent variants of B. They do not form an upgrade sequence.
+The version field at `0x140f34` holds eight bytes, including the NUL. The [pinned version validator](../../sdk/scripts/ui_theme.py#L139) allows a single suffix, so the filename carries the two-letter language code. The prefix P identifies PBx. The suffix E, S or P identifies English, Spanish or Portuguese. These builds are equivalent alternatives based on B.
 
 ## Scope
 
@@ -37,23 +37,29 @@ Use an authorized GP-50 1.1.0 input and the exact retained or locally built [B](
 From the repository root, set `STOCK` to the authorized original BIN, `PBX_B` to the verified B image, `NDS_PREFIX` to the NDS32 toolchain prefix, `LZO_LIBRARY` to the liblzo2 shared library and `PRIVATE` to an existing private output directory outside the checkout. Use absolute paths. Run only the command for the desired language, or run all three to produce three independent images:
 
 ```sh
-# English: C
+# English · P1.1.0E
 python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
   --language en --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
-  --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0C-EN.bin"
+  --output "$PRIVATE/PBx-Guitar-GP50-P1.1.0E-EN.bin"
 
-# Español: D
+# Español · P1.1.0S
 python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
   --language es --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
-  --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0D-ES.bin"
+  --output "$PRIVATE/PBx-Guitar-GP50-P1.1.0S-ES.bin"
 
-# Português: E
+# Português · P1.1.0P
 python3 -IBS pbx/locale/build.py "$STOCK" --base-b "$PBX_B" \
   --language pt --nds "$NDS_PREFIX" --lzo "$LZO_LIBRARY" \
-  --output "$PRIVATE/PBx-Guitar-GP50-Z1.1.0E-PT.bin"
+  --output "$PRIVATE/PBx-Guitar-GP50-P1.1.0P-PT.bin"
 ```
 
-Omit `--output` to validate in memory. Output must be a new file. The command runs the host checks, links B and the requested variant, checks addresses, static frames and read-only sections, then verifies input identity, the stock and B round trips, header and region CRCs, region destinations and sizes, permitted byte spans, candidate readback and inverse reconstruction of B. C/G/F must match B exactly. English changes only the suffix byte in the decoded application. No device or network service is needed.
+Omit `--output` to validate in memory. Output must be a new file. The command runs the host checks, links B and the requested variant, checks addresses, static frames and read-only sections, then verifies input identity, the stock and B round trips, header and region CRCs, region destinations and sizes, permitted byte spans, candidate readback and inverse reconstruction of B. C/G/F must match B exactly. English differs from B only at the prefix and suffix bytes of the version field. Each new variant differs from its preceding same-language image only at `0x140f34` and `0x140f3a` after decoding. Compression can change the file length. No device or network service is needed.
+
+| Device version | Header CRC16 | SHA-256 of the private BIN |
+| --- | --- | --- |
+| P1.1.0E | `4aa3` | `78f33f91e255f2411a3838cb7f6601d599139c28944d4cb2626be17ce7e3844d` |
+| P1.1.0S | `c380` | `b00cd8cd2deb859b5c244643be9e756a598dd07acb55f17ca454d291b5246eeb` |
+| P1.1.0P | `8254` | `f2de84d8f4c652c37ed5e9086c440747f5030bb1749f78de9738bb825ba5603b` |
 
 ## Bounds and recovery
 
@@ -65,6 +71,6 @@ Omit `--output` to validate in memory. Output must be a new file. The command ru
 
 All entries are bytes. The lower mask occupies 1,974 bytes from `0x1a6fe0`, followed by a separate 62-byte gap. The display figures use the first contiguous boundary. ES and PT place read-only strings and 36 or 45 bytes of additional accents in a verified internal display gap. The linker keeps all four original mask holes clear. The executable adds no writable section. The UI stays at 160 bytes with all 68 static frame sizes preserved.
 
-The separate private instruction tests exercised the packed callbacks, boot adapters and LCD against the host, using synthetic drivers and RAM-backed storage. The largest modeled call path is 424/512 bytes, excluding interrupts and unmodeled operating-system and indirect calls. The public check command alone verifies static frames and pinned code identities. Hardware timing, audio, physical persistence and updater acceptance remain unverified for C/D/E.
+The separate private instruction tests exercised the packed callbacks, boot adapters and LCD against the host, using synthetic drivers and RAM-backed storage. The largest modeled call path is 424/512 bytes, excluding interrupts and unmodeled operating-system and indirect calls. The public check command alone verifies static frames and pinned code identities. Hardware timing, audio, physical persistence and updater acceptance remain unverified for P1.1.0E, P1.1.0S and P1.1.0P.
 
 Keep a separate verified B file, official stock file and preset backup for recovery. The inverse test reconstructs B in memory. Physical recovery requires an independently authorized installation and is outside these scripts. Do not distribute vendor firmware or derived containers. See [Peppercorn licensing](../../LICENSING.md).
